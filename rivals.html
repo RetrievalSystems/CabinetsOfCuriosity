@@ -8257,7 +8257,7 @@ const SHELL_ITEM_PREFIXES = ['shellglory','wenteltrap','scorpionconch','venuscom
 // sale list even though their ids share the 'shellnaut' prefix; only the raw shell sells.
 const SHELL_ITEM_EXCLUDE  = ['shellnautpeeled','shellnautmount'];
 // Mineral/gem item prefixes
-const MINERAL_ITEM_PREFIXES = ['amethyst','imperialtopaz','apatite','op-moonstone','moonstone','tourmaline','rainbowtourmaline','jadeball','ruby','cobalt'];
+const MINERAL_ITEM_PREFIXES = ['amethyst','imperialtopaz','apatite','op-moonstone','moonstone','tourmaline','rainbowtourmaline','jadeball','ruby','cobalt','treeagate','tree-agate'];
 
 function _isShell(item)   { const id=(item.id||'').toLowerCase(); if (SHELL_ITEM_EXCLUDE.some(p=>id.startsWith(p))) return false; return SHELL_ITEM_PREFIXES.some(p=>id.startsWith(p)); }
 function _isMineral(item) { const id=(item.id||'').toLowerCase(); const img=(item.img||'').replace(/^.*\//,'').toLowerCase(); return MINERAL_ITEM_PREFIXES.some(p=>id.startsWith(p)||img.startsWith(p)); }
@@ -9836,7 +9836,12 @@ function changeRep(playerIdx, delta) {
 
 function updateRepMarker(i) {
   const marker = document.getElementById(`rep-p${i+1}`);
-  if (marker) marker.style.left = (players[i].reputation * 10) + '%';
+  if (marker) {
+    // Center the marker within its segment (each segment is 10% wide) rather than
+    // sitting on the boundary line between two segments.
+    const seg = Math.min(10, Math.max(1, players[i].reputation));
+    marker.style.left = (seg * 10 - 5) + '%';
+  }
 }
 
 // ════════════════════════════════════════════════
