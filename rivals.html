@@ -12419,14 +12419,19 @@ async function _aiBuyAll(me) {
   const owns = (img) => {
     const base = norm(img);
     if (!base) return false;
-    // Repeatable grind wares: keep buying them to shelf for the 1.5x reward (our cash engine)
-    // while the cabinet has spare room AND can hold their size. Not "owned" just because one's
-    // in hand/on the shelf. Bounded by holdCap, per-turn limit, stock & reserve.
+    // Repeatable grind wares (Lisbon jar/cavaquinho, Rio cup/moringa, Bombay hookah…): the first
+    // one of each is worth grabbing — cheap, +1.5x cabinet reward, fills a slot. But buying the
+    // SAME curiosity over and over just piles up duplicates in the cabinet, so cap each distinct
+    // grind ware to one — own it once (in hand or shelved) and we stop offering it, same as any
+    // other ware. Still bounded by holdCap, cabinet room, per-turn limit, stock & reserve for the
+    // first (only) purchase.
     if (_aiIsGrindImg(img)) {
+      if ((p.items || []).some(it => norm(it.img) === base)) return true;   // already have one
+      if (_aiSlotHasImg(me, img)) return true;                              // already shelved one
       if (!_aiShouldGrind(me)) return true;                       // no room / reserved — skip
       const size = ((typeof CAB_META !== 'undefined' && CAB_META[base]) || {}).size || 'medium';
       if (!_aiCanShelfSize(me, size)) return true;                // nowhere to shelf it — don't buy
-      return false;                                               // grind it
+      return false;                                               // buy this one (first of its kind)
     }
     // Telescope is the consumed key for the Jade Puzzle Ball. Holding that card, we need one IN
     // HAND to redeem it (a shelved one is useless), so buy a fresh one even if the cabinet has one.
@@ -12474,12 +12479,17 @@ async function _aiBuyAll(me) {
   let guard = 0;
   while (guard++ < 14) {
     if ((p.items || []).length >= holdCap) { console.log('[AI-DIAG] _aiBuyAll(' + here + ') stopping — holdCap reached'); break; }
-    const ctrl = [...document.querySelectorAll('#port-overlay .port-action-btn, #port-overlay .buy-item-frame')]
+    const candidates = [...document.querySelectorAll('#port-overlay .port-action-btn, #port-overlay .buy-item-frame')]
       .filter(el => _aiElVisible(el) && !seen.has(el))
       .filter(el => {
         if (el.classList.contains('buy-item-frame')) return !el.getAttribute('data-route-id'); // skip boarding frames
         return /buy/i.test(el.textContent || '') && !el.disabled;                              // a "Buy …" button
-      })[0];
+      });
+    // When several wares are on offer, grab the most valuable one first — with limited hold
+    // space or ingots we don't always get to everything, so a higher-scoring curiosity should
+    // win over cheap filler rather than whichever happened to render first in the DOM.
+    candidates.sort((a, b) => _aiItemScoreVal({ img: ctrlImg(b) }) - _aiItemScoreVal({ img: ctrlImg(a) }));
+    const ctrl = candidates[0];
     if (!ctrl) { console.log('[AI-DIAG] _aiBuyAll(' + here + ') — no more candidate controls found, guard=' + guard); break; }
     seen.add(ctrl);
     const _img = ctrlImg(ctrl);
