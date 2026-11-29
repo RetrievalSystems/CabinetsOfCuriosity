@@ -2278,8 +2278,13 @@ body.solo-mode #retained-zone-p2 { display: none !important; }
 
 /* ── Invitation event: destination art + three face-down opportunity cards ── */
 #invite-event-overlay {
-  position:fixed; inset:0; z-index:9500; display:none; flex-direction:column; align-items:center;
-  justify-content:center; gap:20px; background:#0a0603; opacity:0; transition:opacity 0.6s ease;
+  position:fixed; inset:0; z-index:9500; display:none; align-items:center;
+  justify-content:center; background:rgba(0,0,0,0.78); opacity:0; transition:opacity 0.6s ease;
+}
+#invite-event-panel {
+  position:relative; width:85vw; max-width:960px; height:80vh; border:3px solid #6b4416; outline:1px solid #c8923a55;
+  overflow:hidden; box-shadow:0 0 80px rgba(0,0,0,0.95); border-radius:3px; background:#0a0603;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px;
 }
 #invite-event-bg { position:absolute; inset:0; background-size:cover; background-position:center; filter:brightness(0.6); }
 #invite-event-title { position:relative; font-family:'Cinzel Decorative','Cinzel',serif; font-size:clamp(1rem,2.2vw,1.7rem);
@@ -2984,7 +2989,7 @@ body.solo-mode #ast-bay-p1 { display: none !important; }  /* P1's bay is the RIG
 <div id="retained-zone-p2" class="retained-zone"></div>
 
 <!-- ══ TRADE OVERLAY ══ -->
-<div id="invite-event-overlay">
+<div id="invite-event-overlay"><div id="invite-event-panel">
   <div id="invite-event-bg"></div>
   <div id="invite-event-title"></div>
   <div id="invite-event-sub"></div>
@@ -2994,7 +2999,7 @@ body.solo-mode #ast-bay-p1 { display: none !important; }  /* P1's bay is the RIG
     <div class="bodleian-card-slot"><img class="inv-card-face" src="images/img-card-back.jpg" style="width:100%;height:100%;object-fit:cover;border-radius:3px;"></div>
   </div>
   <button id="invite-event-btn" onclick="closeInviteEvent()">CONTINUE</button>
-</div>
+</div></div>
 
 <div id="msg-overlay" onclick="if(event.target===this)closeMsgBoard()">
   <div id="msg-box">
@@ -8511,14 +8516,18 @@ function continueLeidenToDelft() {
 }
 
 // Shell IDs from Shell Cove
-const SHELL_ITEM_PREFIXES = ['shellglory','wenteltrap','scorpionconch','venuscomb','shellmurex','shellscorpion','shellnaut','op-nautilusdiver','nautilusdiver'];
+const SHELL_ITEM_PREFIXES = ['shellglory','wenteltrap','scorpionconch','venuscomb','shellmurex','shellscorpion','shellnaut','op-nautilusdiver','nautilusdiver','snail','violetsnail','violetseasnail'];
 // Upgraded nautilus variants (peeled/bisected/mounted) — kept out of the conchologist's
 // sale list even though their ids share the 'shellnaut' prefix; only the raw shell sells.
 const SHELL_ITEM_EXCLUDE  = ['shellnautpeeled','shellnautmount'];
 // Mineral/gem item prefixes
 const MINERAL_ITEM_PREFIXES = ['amethyst','imperialtopaz','apatite','op-moonstone','moonstone','tourmaline','rainbowtourmaline','jadeball','ruby','cobalt'];
 
-function _isShell(item)   { const id=(item.id||'').toLowerCase(); if (SHELL_ITEM_EXCLUDE.some(p=>id.startsWith(p))) return false; return SHELL_ITEM_PREFIXES.some(p=>id.startsWith(p)); }
+function _isShell(item)   {
+  const id=(item.id||'').toLowerCase(), img=(item.img||'').replace(/^.*\//,'').toLowerCase();   // also match by picture: ids vary by how the item was bought
+  if (SHELL_ITEM_EXCLUDE.some(p=>id.startsWith(p)||img.startsWith(p))) return false;
+  return SHELL_ITEM_PREFIXES.some(p=>id.startsWith(p)||img.startsWith(p));
+}
 function _isMineral(item) { const id=(item.id||'').toLowerCase(); const img=(item.img||'').replace(/^.*\//,'').toLowerCase(); return MINERAL_ITEM_PREFIXES.some(p=>id.startsWith(p)||img.startsWith(p)); }
 
 // Which Haarlem-schuit stops are actually available to a player:
@@ -10984,6 +10993,11 @@ function openInviteEvent() {
   });
   ov.style.display = 'flex'; ov.style.opacity = '0'; void ov.offsetWidth;
   ov.style.opacity = '1';
+  if (typeof aiPlayers !== 'undefined' && aiPlayers[currentPIdx]) {   // the computer picks for itself
+    const _ev = _inviteEvt;
+    setTimeout(() => { if (_inviteEvt === _ev && !_ev.picked) pickInviteCard(Math.floor(Math.random() * _ev.cards.length)); }, 1800);
+    setTimeout(() => { if (_inviteEvt === _ev) closeInviteEvent(); }, 4200);
+  }
 }
 
 function pickInviteCard(i) {
@@ -12278,7 +12292,13 @@ function endTurn() {
   cp().skipActions = false;
   cp().noTrading   = null;
   if (cp().inviteVisit && cp().inviteVisit.stage === 'ready') {   // after their card draw, the port (and the invitation event) opens
-    cp().pendingPortOpen = { name: cp().inviteVisit.dest, portImg: PORT_IMAGES[cp().inviteVisit.dest] || '' };
+    let _hereN = null; try { _hereN = playerNode(cp()); } catch (e) {}
+    if (_hereN && _hereN.name === cp().inviteVisit.dest && !playerAtSea(cp())) {
+      cp().pendingPortOpen = { name: cp().inviteVisit.dest, portImg: PORT_IMAGES[cp().inviteVisit.dest] || '' };
+    } else {
+      log(`${cp().name} is no longer in ${cp().inviteVisit.dest} — the invitation passes.`);
+      cp().inviteVisit = null;
+    }
   }
 
   // ── Storm sitting-in check — ship that ended last turn inside a storm takes 1 damage ──
@@ -14162,7 +14182,7 @@ function _showScoreTip(host) {
   if (!_scoreTipEl) {
     _scoreTipEl = document.createElement('div');
     _scoreTipEl.id = 'item-score-tip';
-    _scoreTipEl.style.cssText = "position:fixed;pointer-events:none;z-index:3000;opacity:0;transition:opacity .15s;font-family:'Cinzel',serif;text-align:center;background:url('images/plaque.png') center/100% 100% no-repeat;min-width:110px;padding:7px 16px 9px;color:#3a2008;text-shadow:0 1px 0 rgba(255,220,140,.4);box-shadow:0 2px 14px rgba(0,0,0,.75);white-space:nowrap;box-sizing:border-box;";
+    _scoreTipEl.style.cssText = "position:fixed;pointer-events:none;z-index:2000000;opacity:0;transition:opacity .15s;font-family:'Cinzel',serif;text-align:center;background:url('images/plaque.png') center/100% 100% no-repeat;min-width:110px;padding:7px 16px 9px;color:#3a2008;text-shadow:0 1px 0 rgba(255,220,140,.4);box-shadow:0 2px 14px rgba(0,0,0,.75);white-space:nowrap;box-sizing:border-box;";
     document.body.appendChild(_scoreTipEl);
   }
   const sc = getItemScore(host.dataset.scoreitem || '');
