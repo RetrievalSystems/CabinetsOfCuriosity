@@ -2275,6 +2275,22 @@ body.solo-mode #retained-zone-p2 { display: none !important; }
   to   { box-shadow: 0 0 16px rgba(212,168,50,0.9); color: #ffe090; }
 }
 
+
+/* ── Invitation event: destination art + three face-down opportunity cards ── */
+#invite-event-overlay {
+  position:fixed; inset:0; z-index:9500; display:none; flex-direction:column; align-items:center;
+  justify-content:center; gap:20px; background:#0a0603; opacity:0; transition:opacity 0.6s ease;
+}
+#invite-event-bg { position:absolute; inset:0; background-size:cover; background-position:center; filter:brightness(0.6); }
+#invite-event-title { position:relative; font-family:'Cinzel Decorative','Cinzel',serif; font-size:clamp(1rem,2.2vw,1.7rem);
+  color:#f0dfb8; letter-spacing:0.14em; text-shadow:0 2px 14px #000; text-align:center; padding:0 16px; }
+#invite-event-sub { position:relative; font-family:'IM Fell English',serif; font-style:italic; color:#ecdcb0;
+  text-shadow:0 2px 8px #000; font-size:1.05rem; min-height:1.4em; text-align:center; padding:0 16px; }
+#invite-event-cards { position:relative; display:flex; gap:clamp(12px,2vw,28px); align-items:center; }
+#invite-event-btn { position:relative; display:none; background:linear-gradient(135deg,#3a1e08,#1a0e04); color:#e8c878;
+  border:1px solid #8a5a20; font-family:'Cinzel',serif; letter-spacing:0.14em; font-size:0.8rem; padding:10px 26px; cursor:pointer; border-radius:2px; }
+#invite-event-btn:hover { background:#5a3010; }
+
 /* ── Message board (envelope + overlay) ── */
 .name-loc-row { display:flex; align-items:center; }
 .name-loc-text { flex:1; min-width:0; }
@@ -2968,6 +2984,18 @@ body.solo-mode #ast-bay-p1 { display: none !important; }  /* P1's bay is the RIG
 <div id="retained-zone-p2" class="retained-zone"></div>
 
 <!-- ══ TRADE OVERLAY ══ -->
+<div id="invite-event-overlay">
+  <div id="invite-event-bg"></div>
+  <div id="invite-event-title"></div>
+  <div id="invite-event-sub"></div>
+  <div id="invite-event-cards">
+    <div class="bodleian-card-slot"><img class="inv-card-face" src="images/img-card-back.jpg" style="width:100%;height:100%;object-fit:cover;border-radius:3px;"></div>
+    <div class="bodleian-card-slot"><img class="inv-card-face" src="images/img-card-back.jpg" style="width:100%;height:100%;object-fit:cover;border-radius:3px;"></div>
+    <div class="bodleian-card-slot"><img class="inv-card-face" src="images/img-card-back.jpg" style="width:100%;height:100%;object-fit:cover;border-radius:3px;"></div>
+  </div>
+  <button id="invite-event-btn" onclick="closeInviteEvent()">CONTINUE</button>
+</div>
+
 <div id="msg-overlay" onclick="if(event.target===this)closeMsgBoard()">
   <div id="msg-box">
     <button id="msg-close-btn" onclick="closeMsgBoard()" title="Close">&#10007;</button>
@@ -6118,6 +6146,13 @@ function wireShipClickHighlight() {
     // Only highlight if inside the port overlay
     if (!el.closest('#port-overlay')) return;
     document.querySelectorAll('.ship-pre-selected').forEach(x => x.classList.remove('ship-pre-selected'));
+    if (el.id === 'invite-attend-frame') {            // the invitation booking: lit only while actually booked
+      if (cp() && cp().inviteBooking) el.classList.add('ship-pre-selected');
+      return;
+    }
+    // choosing a different way onward cancels a standing invitation booking
+    const _isRouteOption = el.hasAttribute('data-route-id') || el.matches('#port-ship-box, #port-ship-box-2, #port-north-sea-box, #port-atlantic-box');
+    if (_isRouteOption && cp() && cp().inviteBooking) { cp().inviteBooking = null; updateHUD(); }
     el.classList.add('ship-pre-selected');
   });
 }
@@ -7279,6 +7314,11 @@ function openPort(portName, portImg) {
     }
   } catch(e) { /* ignore */ }
 
+  // Invitation in progress: the day of the festivities can't also be spent in port; the event itself comes next turn
+  try {
+    const _iv = cp() && cp().inviteVisit;
+    if (_iv && _iv.stage === 'ready' && _iv.dest === portName) setTimeout(openInviteEvent, 350);
+  } catch (e) {}
   currentPortName = portName;
   previewRouteId = null;
   renderPortDepartures(portName);   // show any inland routes that pass through here
@@ -7335,8 +7375,10 @@ function openPort(portName, portImg) {
       (hc.heldType === 'invite' || hc.type === 'invite') && !hc.redeemed && hc.dest === portName);
     if (_iaa) {
       if (inviteHc) {
+        const _booked = p.inviteBooking === inviteHc.id;
         document.getElementById('invite-attend-img').src = inviteHc.img;
         document.getElementById('invite-attend-label').textContent = `Attend in ${portName}`;
+        document.getElementById('invite-attend-frame').classList.toggle('ship-pre-selected', _booked);
         _iaa.style.display = 'flex';
       } else {
         _iaa.style.display = 'none';
@@ -8160,6 +8202,9 @@ function buyPortItem(item) {
 
   // Genuinely one-of-a-kind items: sweep both hands for a now-dead card on this item.
   if (item.hardLimit && item.reqCard) {
+    _sweepDeadSingularCards(c => c.img === item.reqCard, item.label);
+  } else if (item.reqCard && item.pool && !item.refill && Array.isArray(ITEM_POOLS[item.pool]) && ITEM_POOLS[item.pool].length === 0) {
+    // that was the last one in a limited pool — any lead still held on it has gone cold
     _sweepDeadSingularCards(c => c.img === item.reqCard, item.label);
   }
 
@@ -9558,6 +9603,7 @@ function buyTreeAgateHalf(key) {
   if (!payPrice(p, 8, 'ingots')) { log(`${p.name}: Need 8 ingots for a tree agate half.`); return; }
   p.heldCards.splice(cardIdx, 1);
   treeAgateHalves[key] = false;
+  if (!treeAgateHalves.A && !treeAgateHalves.B) _sweepDeadSingularCards(c => c.img && (c.img.includes('op-treeagate') || c.dest === 'Dahel Gorge'), 'Tree Agate');   // both halves gone
   const img = key === 'A' ? 'images/tree-agate-slice-a.png' : 'images/tree-agate-slice-b.png';
   const nm  = key === 'A' ? 'Tree Agate — West Half'        : 'Tree Agate — East Half';
   p.items = p.items || [];
@@ -10284,11 +10330,11 @@ function saveDeckIndex() {
 function nextSeaCard() {
   // Safety: if all slots are null (all one-offs removed), reset them
   let attempts = 0;
-  while (seaDeck[seaDeckIndex] === null) {
+  while (seaDeck[seaDeckIndex] === null || _isDeadDrawCard(seaDeck[seaDeckIndex])) {
     seaDeckIndex = (seaDeckIndex + 1) % seaDeck.length;
     if (++attempts > seaDeck.length) {
       // All cards nulled — restore deck from templates to unblock game
-      seaDeck = shuffle(SEA_CARD_TEMPLATES.filter(t=>!t.globallyRetired).map((c,i)=>({...c,_id:i})));
+      seaDeck = shuffle(SEA_CARD_TEMPLATES.filter(t=>!t.globallyRetired && !_isDeadDrawCard(t)).map((c,i)=>({...c,_id:i})));
       seaDeckIndex = 0;
       log('Sea deck reshuffled (all one-offs drawn).');
       break;
@@ -10300,10 +10346,36 @@ function nextSeaCard() {
   return card;
 }
 
+// ── One-off cards, tracked ACROSS both browsers ──────────────────────────────
+// Each browser builds and shuffles its own decks (only the draw position syncs), so
+// nulling a one-off out of the local deck never stopped the OTHER player's copy of the
+// same card from turning up — hence two Busts of Homer. This counts, per card art, how
+// many copies have been claimed by either player; a card whose copies are all claimed is
+// skipped when drawing. Broadcast on every claim and folded into the periodic full-state
+// snapshot (merged upward only, never down) as a resync-safe fallback.
+let _globalOneOffConsumed = {};   // { [card.img]: copies claimed so far }
+function _oneOffCopies(img) {
+  let n = 0;
+  [SEA_CARD_TEMPLATES, LAND_CARD_TEMPLATES].forEach(list => list.forEach(t => { if (t && t.oneOff && t.img === img) n++; }));
+  return n;
+}
+function _isDeadDrawCard(card) {
+  if (!card || !card.oneOff || !card.img) return false;
+  return (_globalOneOffConsumed[card.img] || 0) >= _oneOffCopies(card.img);
+}
+function _noteOneOffClaimed(card) {
+  if (!card || !card.oneOff || !card.img) return;
+  _globalOneOffConsumed[card.img] = (_globalOneOffConsumed[card.img] || 0) + 1;
+  try {
+    if (typeof window !== 'undefined' && window._mpActive && !window._mpApplyingRemote && typeof window.syncAction === 'function')
+      window.syncAction('oneoff_consumed', { img: card.img, count: _globalOneOffConsumed[card.img] });
+  } catch (e) {}
+}
+
 function removeOneOff(card) {
   // Replace with null so order is preserved for cycling; skip nulls in nextSeaCard
   const idx = seaDeck.findIndex(c => c && c._id === card._id);
-  if (idx !== -1) seaDeck[idx] = null;
+  if (idx !== -1) { seaDeck[idx] = null; _noteOneOffClaimed(card); }
 }
 
 // ════════════════════════════════════════════════
@@ -10670,6 +10742,30 @@ function _sweepDeadSingularCards(matchFn, itemLabel) {
   });
 }
 
+
+// ── Dead opportunity cards ──────────────────────────────────────────────────
+// A lead on an item that has since run out (sold, or its pool emptied) is "cold". Cold
+// cards are swept out of hands when the last item goes (see _sweepDeadSingularCards) and,
+// here, are never dealt out fresh from the deck either.
+function _isDeadOpCard(c) {
+  if (!c || !c.img) return false;
+  const si = _singularInfoFor(c);
+  if (si && si.stock() <= 0) return true;
+  if (c.img.includes('op-treeagate') && !treeAgateHalves.A && !treeAgateHalves.B) return true;
+  for (const list of Object.values(PORT_ITEMS)) {
+    for (const w of list) {
+      if (w && w.reqCard === c.img && w.pool && !w.refill && Array.isArray(ITEM_POOLS[w.pool]) && ITEM_POOLS[w.pool].length === 0) return true;
+    }
+  }
+  return false;
+}
+function _purgeDeadOpCards() {
+  for (let i = oppDeck.length - 1; i >= 0; i--) {
+    if (_isDeadOpCard(oppDeck[i])) { oppDeck.splice(i, 1); if (i < oppDeckIndex) oppDeckIndex--; }
+  }
+  oppDeckIndex = oppDeck.length ? (oppDeckIndex % oppDeck.length) : 0;
+}
+
 function drawOpportunityCard(playerIdx, onOutcome) {
   // Safety net: this function is the actual ground truth for "a card was drawn this
   // turn" — a player ending up here (however they got here — a direct draw, or a
@@ -10680,6 +10776,7 @@ function drawOpportunityCard(playerIdx, onOutcome) {
   // dud), or {dud:false} on a genuine successful draw. Existing call sites that don't
   // pass it are completely unaffected.
   if (players[playerIdx]) players[playerIdx].cardDrawn = true;
+  _purgeDeadOpCards();   // never deal a lead on something that has already run out
   if (oppDeck.length === 0) {
     log(`${players[playerIdx].name}: the opportunity deck is empty — every card has been claimed.`);
     setStatus('No opportunity cards remain in the deck.');
@@ -10787,17 +10884,157 @@ function triggerOpportunityCard() {
 // Invite cards are now redeemed by player choice — see redeemInvite()
 function checkInviteRedemption(playerIdx, portName) { /* auto-trigger disabled */ }
 
+// Attending an invitation is a booking, like any destination: the player can still trade and
+// do business in port today. The event itself happens next turn (like arriving at the
+// Bodleian). Next turn the player is shown the event: three face-down opportunity cards
+// from the top of the deck over the destination's art — they turn over ONE, and keep it.
+// See openInviteEvent() / pickInviteCard().
+const INVITE_DEST_ART = {
+  'London':   'images/invitedestlon.jpeg',
+  'Nagasaki': 'images/invitedestnag.jpeg',
+  'Rio':      'images/invitedestrio.jpeg',
+  'Madras':   'images/invitedestbom.jpeg',   // Nawab of Arcot's banquet (art file is named "bom")
+};
 function redeemInvite(hc, playerIdx) {
+  // Booking in: the card stays in hand, highlighted, until the turn ends — so the player can
+  // change their mind (click again to cancel), and keep trading in port today. The card is
+  // only used when the turn ends with them still here (see _commitInviteBooking).
   const p = players[playerIdx];
-  changeRep(playerIdx, 2); // +2 reputation
-  log(`${p.name} attends the invitation at ${hc.dest} — +2 reputation!`);
-  // Return card to land deck and remove from hand
-  const tmpl = LAND_CARD_TEMPLATES.find(t => t.img === hc.img);
-  if (tmpl) landDeck.push({...tmpl, _id: Date.now()});
-  p.heldCards = (p.heldCards||[]).filter(c => c !== hc);
+  if (p.inviteVisit) { setStatus(`${p.name} is already attending an invitation.`); return; }
+  if (p.inviteBooking === hc.id) {
+    p.inviteBooking = null;
+    log(`${p.name} cancels the booking for the invitation in ${hc.dest}.`);
+    setStatus('');
+  } else {
+    p.inviteBooking = hc.id;
+    log(`${p.name} books in to attend the invitation in ${hc.dest} — the guests await tomorrow.`);
+    setStatus(`Booked in for the invitation in ${hc.dest} — you attend when you end your turn.`);
+  }
   renderHeldCards(playerIdx);
   updateHUD();
   closeHeldDetail();
+  try { _refreshInviteAttendIcon(); } catch (e) {}
+}
+
+// Port-screen "Attend" icon: stays visible once booked, highlighted, so the player is
+// reminded what they've booked (same highlight as a pre-selected boarding choice).
+function _refreshInviteAttendIcon() {
+  const p = cp(), portName = currentPortName;
+  const _iaa = document.getElementById('invite-attend-area'); if (!_iaa) return;
+  const hc = (p.heldCards||[]).find(c => (c.heldType === 'invite' || c.type === 'invite') && !c.redeemed && c.dest === portName);
+  if (!hc) { _iaa.style.display = 'none'; return; }
+  const booked = p.inviteBooking === hc.id;
+  document.getElementById('invite-attend-img').src = hc.img;
+  document.getElementById('invite-attend-label').textContent = `Attend in ${portName}`;
+  document.getElementById('invite-attend-frame').classList.toggle('ship-pre-selected', booked);
+  _iaa.style.display = 'flex';
+}
+
+// End of turn: if a booking stands and the player is still at that destination, they go —
+// the card is used (back to the land deck) and the event happens at the start of their next turn.
+function _commitInviteBooking(playerIdx) {
+  const p = players[playerIdx];
+  const id = p.inviteBooking; p.inviteBooking = null;
+  if (!id) return;
+  const hc = (p.heldCards||[]).find(c => c.id === id);
+  if (!hc) return;
+  let here = null;
+  try { here = playerNode(p); } catch (e) {}
+  if (!here || here.name !== hc.dest) {
+    log(`${p.name} left ${hc.dest} before the invitation — the booking lapses and the card is kept.`);
+    return;
+  }
+  const tmpl = LAND_CARD_TEMPLATES.find(t => t.img === hc.img);
+  if (tmpl) landDeck.push({...tmpl, _id: Date.now()});
+  p.heldCards = p.heldCards.filter(c => c !== hc);
+  p.inviteVisit = { dest: hc.dest, label: (tmpl && tmpl.heldLabel) || 'Invitation', stage: 'ready' };
+  log(`${p.name} attends the invitation in ${hc.dest}.`);
+  renderHeldCards(playerIdx);
+}
+
+function _inviteSlots() { return Array.from(document.querySelectorAll('#invite-event-cards .bodleian-card-slot')); }
+let _inviteEvt = null;     // { cards:[...], picked:bool, after:fn|null }
+function openInviteEvent() {
+  if (typeof window !== 'undefined' && window._mpActive && currentPIdx !== window._myPlayerIdx) return;
+  const p = cp(), iv = p.inviteVisit;
+  const ov = document.getElementById('invite-event-overlay');
+  if (!iv || iv.stage !== 'ready' || !ov || ov.style.display === 'flex') return;
+  _purgeDeadOpCards();
+  const n = oppDeck.length;
+  const cards = [];
+  for (let k = 0; k < Math.min(3, n); k++) { const c = oppDeck[(oppDeckIndex + k) % n]; if (c && !cards.includes(c)) cards.push(c); }
+  if (!cards.length) {   // nothing left to offer — the evening still earns its reputation
+    changeRep(currentPIdx, 2); p.inviteVisit = null;
+    log(`${p.name} enjoys the evening in ${iv.dest} (+2 reputation), but there are no opportunities left to hear of.`);
+    return;
+  }
+  _inviteEvt = { cards, picked: false, after: null };
+  document.getElementById('invite-event-bg').style.backgroundImage = `url('${INVITE_DEST_ART[iv.dest] || PORT_IMAGES[iv.dest] || ''}')`;
+  document.getElementById('invite-event-title').textContent = iv.label;
+  document.getElementById('invite-event-sub').textContent = 'Choose one card — only the card you turn over is yours to keep.';
+  const btn = document.getElementById('invite-event-btn'); btn.style.display = 'none';
+  _hideBodPreview();
+  _inviteSlots().forEach((slot, i) => {
+    const img = slot.querySelector('.inv-card-face');
+    slot.classList.remove('chosen'); slot.style.pointerEvents = '';
+    slot.style.display = i < cards.length ? '' : 'none';
+    slot.onmouseenter = slot.onmouseleave = slot.onmousemove = null;
+    if (img) { img.style.transition = 'none'; img.style.opacity = '1'; img.src = 'images/img-card-back.jpg'; }
+    slot.onclick = () => pickInviteCard(i);
+  });
+  ov.style.display = 'flex'; ov.style.opacity = '0'; void ov.offsetWidth;
+  ov.style.opacity = '1';
+}
+
+function pickInviteCard(i) {
+  const ev = _inviteEvt;
+  if (!ev || ev.picked) return;
+  const chosen = ev.cards[i]; if (!chosen) return;
+  ev.picked = true;
+  _hideBodPreview();
+  const p = cp(), iv = p.inviteVisit;
+  const slots = _inviteSlots();
+  slots.forEach((sl, k) => { sl.onclick = null; if (k !== i) sl.classList.add('chosen'); });   // the others stay face-down and fade back
+  const img = slots[i].querySelector('.inv-card-face');
+  img.style.transition = 'opacity 0.3s'; img.style.opacity = '0';
+  setTimeout(() => { img.src = chosen.img; img.style.opacity = '1'; _wireBodHover(slots[i], chosen.img); }, 300);
+
+  // Hand the chosen card over. ONLY that card leaves the deck; the other two are never
+  // touched, so they stay exactly where they were, on top, in their original order.
+  p.heldCards = p.heldCards || [];
+  const newCardId = 'opp_inv_' + Date.now();
+  p.heldCards.push({ id:newCardId, img:chosen.img, faceUp:false, type:'opportunity', alwaysFaceUp:false,
+    dest:chosen.location, label:chosen.label, price:chosen.price, currency:chosen.currency, note:chosen.note || null, redeemed:false });
+  const di = oppDeck.indexOf(chosen);
+  if (di >= 0) { oppDeck.splice(di, 1); if (di < oppDeckIndex) oppDeckIndex--; }
+  oppDeckIndex = oppDeck.length ? (oppDeckIndex % oppDeck.length) : 0;
+  changeRep(currentPIdx, 2);
+  log(`${p.name} is introduced to "${chosen.label}" at the ${iv ? iv.dest : ''} gathering (+2 reputation).`);
+  p.inviteVisit = null;
+  renderHeldCards(currentPIdx);
+  document.getElementById('invite-event-sub').textContent = `You turn over: ${chosen.label}`;
+
+  // Dead / duplicate singular leads get the same treatment as any other opportunity draw —
+  // played out once the player has seen the card and closed the scene.
+  const info = _singularInfoFor(chosen);
+  const gone = info && info.stock() <= 0;
+  const held = !gone && info && p.heldCards.slice(0, -1).some(hc => info.match(hc));
+  if (gone) ev.after = () => _animateDiscardHeldCard(currentPIdx, newCardId, 'card-fade-cold', `${p.name}: word was already stale — the ${info.label} is long gone.`);
+  else if (held) ev.after = () => {
+    log(`${p.name} already knows this lead on the ${info.label} — sets it aside for someone else to hear.`);
+    _animateDiscardHeldCard(currentPIdx, newCardId, 'card-whip-down');
+    setTimeout(() => oppDeck.push(chosen), 600);
+  };
+  setTimeout(() => { const b = document.getElementById('invite-event-btn'); if (b) b.style.display = 'block'; }, 900);
+}
+
+function closeInviteEvent() {
+  const ev = _inviteEvt; _inviteEvt = null;
+  _hideBodPreview();
+  const ov = document.getElementById('invite-event-overlay');
+  ov.style.opacity = '0';
+  setTimeout(() => { ov.style.display = 'none'; if (ev && ev.after) ev.after(); }, 600);
+  setStatus('Card resolved. End your turn when ready.');
 }
 
 // Click handler for the port-screen "Attend" icon (see invite-attend-area in
@@ -10810,8 +11047,6 @@ function attendInviteFromPort() {
     (c.heldType === 'invite' || c.type === 'invite') && !c.redeemed && c.dest === portName);
   if (!hc) return;
   redeemInvite(hc, currentPIdx);
-  const area = document.getElementById('invite-attend-area');
-  if (area) area.style.display = 'none';
 }
 
 // ════════════════════════════════════════════════
@@ -10978,11 +11213,11 @@ function saveLandIndex() { try { localStorage.setItem('coc_landDeckIdx', landDec
 
 function nextLandCard() {
   let attempts = 0;
-  while (landDeck[landDeckIndex] === null) {
+  while (landDeck[landDeckIndex] === null || _isDeadDrawCard(landDeck[landDeckIndex])) {
     landDeckIndex = (landDeckIndex + 1) % landDeck.length;
     if (++attempts > landDeck.length) {
-      landDeck.forEach((c,i) => { const _t=LAND_CARD_TEMPLATES[i]; if (c===null && _t && !_t.globallyRetired && !(_t.img==='images/cat.jpeg' && catDrawn)) landDeck[i]={..._t,_id:i}; });
-      landDeck = shuffle(LAND_CARD_TEMPLATES.filter(t=>!(t.img==='images/cat.jpeg' && catDrawn) && !t.globallyRetired).map((c,i)=>({...c,_id:i})));
+      landDeck.forEach((c,i) => { const _t=LAND_CARD_TEMPLATES[i]; if (c===null && _t && !_t.globallyRetired && !_isDeadDrawCard(_t) && !(_t.img==='images/cat.jpeg' && catDrawn)) landDeck[i]={..._t,_id:i}; });
+      landDeck = shuffle(LAND_CARD_TEMPLATES.filter(t=>!(t.img==='images/cat.jpeg' && catDrawn) && !t.globallyRetired && !_isDeadDrawCard(t)).map((c,i)=>({...c,_id:i})));
       landDeckIndex = 0;
       log('Land deck reshuffled (all one-offs drawn).');
       break;
@@ -10996,7 +11231,7 @@ function nextLandCard() {
 
 function removeLandOneOff(card) {
   const idx = landDeck.findIndex(c => c && c._id === card._id);
-  if (idx !== -1) landDeck[idx] = null;
+  if (idx !== -1) { landDeck[idx] = null; _noteOneOffClaimed(card); }
 }
 
 // ════════════════════════════════════════════════
@@ -12037,10 +12272,14 @@ function endTurn() {
   p.cardDrawn    = false;                              // reset OLD player
   p.skipActions  = false;                              // clear fire/skip-action flag
   p.noTrading    = null;                               // clear festival no-trading flag
+  _commitInviteBooking(currentPIdx);   // a standing invitation booking is taken up as the turn ends
   currentPIdx = (currentPIdx + 1) % players.length;   // ← switch always happens first
   cp().cardDrawn  = false;                             // reset NEW player — they MUST draw
   cp().skipActions = false;
   cp().noTrading   = null;
+  if (cp().inviteVisit && cp().inviteVisit.stage === 'ready') {   // after their card draw, the port (and the invitation event) opens
+    cp().pendingPortOpen = { name: cp().inviteVisit.dest, portImg: PORT_IMAGES[cp().inviteVisit.dest] || '' };
+  }
 
   // ── Storm sitting-in check — ship that ended last turn inside a storm takes 1 damage ──
   const _newShip = getShip(cp().shipId);
@@ -16340,6 +16579,7 @@ window.addEventListener('beforeunload', () => {
       stormState:  JSON.parse(JSON.stringify(stormState)),
       pirateState: JSON.parse(JSON.stringify(pirateState)),
       cabAllSlots: JSON.parse(JSON.stringify(cabAllSlots)),
+      oneOffConsumed: JSON.parse(JSON.stringify(_globalOneOffConsumed)),
       cabAllState: JSON.parse(JSON.stringify(cabAllState)),
       cabAllPlaced: JSON.parse(JSON.stringify(cabAllPlaced)),
       seaDeckIndex, landDeckIndex, oppDeckIndex,
@@ -16378,6 +16618,7 @@ window.addEventListener('beforeunload', () => {
       Object.keys(stormState).forEach(k => Object.assign(stormState[k], s.stormState[k]));
       s.pirateState.forEach((ps, i) => { if (pirateState[i]) Object.assign(pirateState[i], ps); });
       Object.keys(s.cabAllSlots).forEach(k => { cabAllSlots[k] = s.cabAllSlots[k]; });
+      if (s.oneOffConsumed) Object.keys(s.oneOffConsumed).forEach(k => { _globalOneOffConsumed[k] = Math.max(_globalOneOffConsumed[k] || 0, s.oneOffConsumed[k] || 0); });
       if (s.cabAllState)  Object.keys(s.cabAllState).forEach(k => { cabAllState[k] = s.cabAllState[k]; });
       if (s.cabAllPlaced) Object.keys(s.cabAllPlaced).forEach(k => { cabAllPlaced[k] = s.cabAllPlaced[k]; });
       // Collaborative: both players share ONE cabinet — JSON round-trips turn the shared
@@ -16443,6 +16684,7 @@ window.addEventListener('beforeunload', () => {
   };
 
   window.onSync = function(d) {
+    if (d.type === 'oneoff_consumed') { const k = d.data.img; _globalOneOffConsumed[k] = Math.max(_globalOneOffConsumed[k] || 0, d.data.count || 0); return; }
     if (d.type === 'msg_send')        { if (typeof receiveMsg === 'function') receiveMsg(d.data); return; }
     if (d.type === 'spec_card')       { if (!iAmActive()) showSpecCard(d.data.img, d.data.name); return; }
     if (d.type === 'spec_card_close') { hideSpecCard(); return; }
