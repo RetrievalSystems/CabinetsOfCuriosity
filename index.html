@@ -16767,6 +16767,12 @@ window.addEventListener('beforeunload', () => {
       players[myPlayerIdx]._bodleianArrivalPending = false;
       setTimeout(() => { try { openPort('Bodleian Library', 'images/bodleiandestination.jpg'); } catch(e) {} }, 400);
     }
+    // The Tavern trip works the same way: it completes when the round rolls over, which is often
+    // the other player's End Turn — so show the tavern now that it's my turn on my own screen.
+    if (myTurn && players[myPlayerIdx] && players[myPlayerIdx]._tavernArrivalPending) {
+      players[myPlayerIdx]._tavernArrivalPending = false;
+      setTimeout(() => { try { openPort('Cape of Good Hope', PORT_IMAGES['Cape of Good Hope']); openTavern(); } catch(e) {} }, 700);
+    }
     // Same catch-up, generalized: any other port arrival that was deferred via
     // pendingPortOpen but has no card-draw this turn to trigger dismissCard's
     // normal consumption of it (e.g. a clean inland trek handoff). Only for
