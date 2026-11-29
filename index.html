@@ -2274,6 +2274,65 @@ body.solo-mode #retained-zone-p2 { display: none !important; }
   from { box-shadow: 0 0 4px rgba(212,168,50,0.3); color: #c8a050; }
   to   { box-shadow: 0 0 16px rgba(212,168,50,0.9); color: #ffe090; }
 }
+
+/* ── Message board (envelope + overlay) ── */
+.name-loc-row { display:flex; align-items:center; }
+.name-loc-text { flex:1; min-width:0; }
+.msg-env {
+  flex:none; width:46px; margin:0 8px 0 2px; padding:0; border:none; background:transparent;
+  cursor:pointer; position:relative; transition:transform .15s;
+}
+.msg-env img { width:100%; height:auto; display:block; border-radius:3px; box-shadow:0 2px 8px rgba(0,0,0,.7); }
+.msg-env:hover { transform:scale(1.12) rotate(-3deg); }
+.msg-env.pulsing { animation: msg-env-pulse 0.8s ease-in-out infinite alternate; }
+@keyframes msg-env-pulse {
+  from { transform:scale(1);    filter:drop-shadow(0 0 2px rgba(212,168,50,0.3)); }
+  to   { transform:scale(1.16); filter:drop-shadow(0 0 12px rgba(255,214,110,1)); }
+}
+#msg-overlay {
+  position:fixed; inset:0; z-index:1000000;      /* above the online turn-lock, so you can write while waiting */
+  background:rgba(6,3,1,0.78);
+  display:none; align-items:center; justify-content:center;
+}
+#msg-box {
+  background:#d9c39c;
+  width:92vw; max-width:560px; height:76vh; max-height:620px;
+  border-style:solid; border-width:18px 20px 34px 28px;
+  border-image:url('images/plaque2.png') 10 18 34 28 fill stretch;
+  border-radius:2px; padding:14px 22px 12px; box-sizing:border-box;
+  box-shadow:0 0 80px rgba(0,0,0,0.95);
+  display:flex; flex-direction:column; position:relative; overflow:hidden;
+}
+#msg-title {
+  font-family:'Cinzel Decorative','Cinzel',serif; font-size:1.05rem; color:#2a1404;
+  letter-spacing:.1em; text-align:center; margin:2px 30px 8px;
+}
+#msg-close-btn {
+  position:absolute; top:10px; right:12px; background:transparent; border:1px solid #6b4416;
+  color:#5a3010; font-size:0.85rem; width:28px; height:28px; cursor:pointer; border-radius:2px; z-index:2;
+}
+#msg-close-btn:hover { background:rgba(90,48,16,0.15); }
+#msg-log {
+  flex:1; min-height:0; overflow-y:auto; padding:4px 6px; border-top:1px solid rgba(90,48,16,0.3);
+  border-bottom:1px solid rgba(90,48,16,0.3); margin-bottom:8px;
+}
+.msg-empty { font-family:'IM Fell English',serif; font-style:italic; color:#7a5a2a; text-align:center; margin-top:30px; font-size:.9rem; }
+.msg-item { margin:8px 0; padding:6px 10px; border-left:3px solid #8a5a20; background:rgba(255,248,225,0.35); border-radius:2px; }
+.msg-item.p1 { border-left-color:#a02a2a; }
+.msg-item.p2 { border-left-color:#2a7a3a; }
+.msg-head { font-family:'Cinzel',serif; font-size:.62rem; letter-spacing:.12em; color:#5a3a14; text-transform:uppercase; display:flex; justify-content:space-between; }
+.msg-body { font-family:'IM Fell English',serif; font-size:1rem; color:#2a1404; white-space:pre-wrap; word-wrap:break-word; margin-top:2px; }
+#msg-compose { display:flex; gap:10px; align-items:stretch; }
+#msg-input {
+  flex:1; resize:none; height:62px; box-sizing:border-box; padding:6px 8px;
+  font-family:'IM Fell English',serif; font-size:1rem; color:#2a1404;
+  background:rgba(255,248,225,0.55); border:1px solid #8a5a20; border-radius:2px;
+}
+#msg-send-btn {
+  background:linear-gradient(135deg,#3a1e08,#1a0e04); color:#e8c878; border:1px solid #6b4416;
+  font-family:'Cinzel',serif; letter-spacing:.12em; font-size:.7rem; padding:0 16px; cursor:pointer; border-radius:2px;
+}
+#msg-send-btn:hover { background:#5a3010; }
 #trade-overlay {
   position: fixed; inset: 0; z-index: 3000;
   background: rgba(6,3,1,0.88);
@@ -2820,8 +2879,13 @@ body.solo-mode #ast-bay-p1 { display: none !important; }  /* P1's bay is the RIG
       <span class="cs-count" id="ingots-count-p1">10</span>
     </div>
   </div>
-  <div class="player-name-tag" id="pname-p1">Player 1</div>
-  <div class="player-location" id="ploc-p1">London</div>
+  <div class="name-loc-row">
+    <div class="name-loc-text">
+      <div class="player-name-tag" id="pname-p1">Player 1</div>
+      <div class="player-location" id="ploc-p1">London</div>
+    </div>
+    <button class="msg-env" id="msg-env-p1" onclick="openMsgBoard(0)" title="Message board" style="display:none;"><img alt="Messages"></button>
+  </div>
   <button class="trade-btn" id="trade-btn-p1" onclick="openTrade(0)" style="display:none;">⇌ Trade</button>
   <div class="rep-area">
     <div class="rep-label">REPUTATION</div>
@@ -2869,8 +2933,13 @@ body.solo-mode #ast-bay-p1 { display: none !important; }  /* P1's bay is the RIG
       <span class="cs-count" id="ingots-count-p2">10</span>
     </div>
   </div>
-  <div class="player-name-tag" id="pname-p2">Player 2</div>
-  <div class="player-location" id="ploc-p2">London</div>
+  <div class="name-loc-row">
+    <div class="name-loc-text">
+      <div class="player-name-tag" id="pname-p2">Player 2</div>
+      <div class="player-location" id="ploc-p2">London</div>
+    </div>
+    <button class="msg-env" id="msg-env-p2" onclick="openMsgBoard(1)" title="Message board" style="display:none;"><img alt="Messages"></button>
+  </div>
   <button class="trade-btn" id="trade-btn-p2" onclick="openTrade(1)" style="display:none;">⇌ Trade</button>
   <div class="rep-area">
     <div class="rep-label">REPUTATION</div>
@@ -2899,6 +2968,18 @@ body.solo-mode #ast-bay-p1 { display: none !important; }  /* P1's bay is the RIG
 <div id="retained-zone-p2" class="retained-zone"></div>
 
 <!-- ══ TRADE OVERLAY ══ -->
+<div id="msg-overlay" onclick="if(event.target===this)closeMsgBoard()">
+  <div id="msg-box">
+    <button id="msg-close-btn" onclick="closeMsgBoard()" title="Close">&#10007;</button>
+    <div id="msg-title">Correspondence</div>
+    <div id="msg-log"></div>
+    <div id="msg-compose">
+      <textarea id="msg-input" maxlength="500" placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"></textarea>
+      <button id="msg-send-btn" onclick="sendMsg()">SEND</button>
+    </div>
+  </div>
+</div>
+
 <div id="trade-overlay" style="display:none;">
   <div id="trade-box">
     <button id="trade-close-btn" onclick="closeTrade()">&#10007;</button>
@@ -3246,7 +3327,7 @@ body.solo-mode #ast-bay-p1 { display: none !important; }  /* P1's bay is the RIG
     <div id="haarlem-conch-area" style="display:none; position:absolute; left:3%; top:15%; flex-direction:column; align-items:center; gap:10px; max-width:180px; z-index:10;">
       <img src="images/op-conchologist.jpeg" style="width:90px;height:126px;object-fit:cover;border-radius:4px;border:1.5px solid rgba(212,168,85,.5);box-shadow:0 4px 14px rgba(0,0,0,.7);">
       <div style="font-family:'Cinzel',serif;font-size:0.62rem;color:#e8c878;letter-spacing:0.06em;text-align:center;">Conchologist<br>Haarlem</div>
-      <div style="font-family:'Cinzel',serif;font-size:0.5rem;color:#a87830;text-align:center;">Triple price for shells</div>
+      <div style="font-family:'Cinzel',serif;font-size:0.5rem;color:#a87830;text-align:center;">Ten times the price for shells</div>
       <div id="haarlem-conch-items" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;"></div>
     </div>
 
@@ -8419,8 +8500,8 @@ function _openConchSell() {
     cont.innerHTML = '<div style="font-family:Cinzel,serif;font-size:0.48rem;color:rgba(212,168,85,0.45);text-align:center;line-height:1.6;margin-top:4px;">No shells<br>to sell</div>';
   } else {
     shells.forEach(item => {
-      const fr = _makeSellFrame(item, (item.price||0)*3, item.priceCurrency||'silver', () => {
-        _doSellItem(item, 3, 'conchologist — Haarlem');
+      const fr = _makeSellFrame(item, (item.price||0)*10, item.priceCurrency||'silver', () => {
+        _doSellItem(item, 10, 'conchologist — Haarlem');
         _openConchSell();
       });
       cont.appendChild(fr);
@@ -10400,7 +10481,7 @@ function renderHeldCards(playerIdx) {
       peek.style.pointerEvents = 'none';
       const peekImg = document.createElement('img');
       const ownerIsAI = (typeof aiPlayers !== 'undefined' && aiPlayers && aiPlayers[playerIdx]);
-      const showFace = (isOwner && !ownerIsAI) || group[d].alwaysFaceUp;
+      const showFace = (isOwner && !ownerIsAI) || group[d].alwaysFaceUp || (gameMode === 'collab' && !ownerIsAI);
       peekImg.src = showFace ? group[d].img : 'images/img-card-back.jpg';
       peek.appendChild(peekImg);
       container.appendChild(peek);
@@ -10418,7 +10499,7 @@ function renderHeldCards(playerIdx) {
     const img = document.createElement('img');
     // Show face if owner's turn, or card is always face up (cat)
     const ownerIsAI = (typeof aiPlayers !== 'undefined' && aiPlayers && aiPlayers[playerIdx]);
-    const showFace = (isOwner && !ownerIsAI) || hc.alwaysFaceUp;   // a rival's hand is always backs
+    const showFace = (isOwner && !ownerIsAI) || hc.alwaysFaceUp || (gameMode === 'collab' && !ownerIsAI);   // a rival's hand is always backs; in Collaborative everything is open
     img.src = showFace ? hc.img : 'images/img-card-back.jpg';
     el.appendChild(img);
 
@@ -10748,13 +10829,13 @@ const LAND_CARD_TEMPLATES = [
   { img:'images/slander2.jpg',       effect:(p,i)=>{ changeRep(i,-1); log(`${p.name}: Scandalous words in the finest coffee house in London seek to harm your endeavours — -1 reputation.`); } },
   { img:'images/fire.jpeg',          effect:(p,i)=>{ changeRep(i,1);  log(`${p.name}: Fire nearby! You pitch in — +1 reputation, no further actions.`); p.skipActions=true; } },
 
-  // ── Specialist buyers — Haarlem conchologist (×3) and Leiden mineralogist (×3) ──
+  // ── Specialist buyers — Haarlem conchologist (3 copies; pays ×10) and Leiden mineralogist (×3) ──
   // heldType:'specialist' moves these to the retained-card strip under the HUD,
   // out of the main hand fan — they're standing contacts, not one-off draws.
   ...Array(3).fill(null).map(()=> ({ img:'images/op-conchologist.jpeg',
     effect:(p,i)=>{ p.heldCards=p.heldCards||[];
       if ((p.heldCards).some(hc=>hc.img&&hc.img.includes('conchologist'))) { log(`${p.name}: Conchologist card already held — returned to deck.`); return; }
-      p.heldCards.push({id:'conch_'+Date.now(),img:'images/op-conchologist.jpeg',faceUp:false,type:'opportunity',heldType:'specialist',label:'Conchologist — Haarlem',dest:'Haarlem',redeemed:false}); renderHeldCards(i); log(`${p.name} draws: Conchologist in Haarlem — triple price for shells. Kept face down.`); } })),
+      p.heldCards.push({id:'conch_'+Date.now(),img:'images/op-conchologist.jpeg',faceUp:false,type:'opportunity',heldType:'specialist',label:'Conchologist — Haarlem',dest:'Haarlem',redeemed:false}); renderHeldCards(i); log(`${p.name} draws: Conchologist in Haarlem — ten times the price for shells. Kept face down.`); } })),
   ...Array(3).fill(null).map(()=> ({ img:'images/op-minerologist.jpeg',
     effect:(p,i)=>{ p.heldCards=p.heldCards||[];
       if ((p.heldCards).some(hc=>hc.img&&hc.img.includes('minerologist'))) { log(`${p.name}: Mineralogist card already held — returned to deck.`); return; }
@@ -10815,12 +10896,14 @@ const LAND_CARD_TEMPLATES = [
     } },
 
   // ── Invitations (kept, face down, redeemed at destination) — 3 of 3 types ──
-  { img:'images/invitenag.jpeg', isKept:true, heldType:'invite', dest:'Nagasaki', heldLabel:'Nagasaki Bugyō Invitation',
-    effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Nagasaki')){log(`${p.name}: Already holds a Nagasaki invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/invitenag.jpeg')); log(`${p.name} receives an invitation to Nagasaki — keep this card!`); } },
-  { img:'images/inviterio.jpeg', isKept:true, heldType:'invite', dest:'Rio', heldLabel:'Viceroy\'s Invitation',
-    effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Rio')){log(`${p.name}: Already holds a Rio invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/inviterio.jpeg')); log(`${p.name} receives a Viceroy's invitation to Rio — keep this card!`); } },
-  { img:'images/invitemad.jpeg', isKept:true, heldType:'invite', dest:'Madras', heldLabel:'Nawab of Arcot\'s Invitation',
-    effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Madras')){log(`${p.name}: Already holds a Madras invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/invitemad.jpeg')); log(`${p.name} receives an invitation to the Nawab's banquet in Madras — keep this card!`); } },
+  ...Array(3).fill(null).map(()=>({ img:'images/invitenag.jpeg', isKept:true, heldType:'invite', dest:'Nagasaki', heldLabel:'Nagasaki Bugyō Invitation',
+    effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Nagasaki')){log(`${p.name}: Already holds a Nagasaki invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/invitenag.jpeg')); log(`${p.name} receives an invitation to Nagasaki — keep this card!`); } })),
+  ...Array(3).fill(null).map(()=>({ img:'images/inviterio.jpeg', isKept:true, heldType:'invite', dest:'Rio', heldLabel:'Viceroy\'s Invitation',
+    effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Rio')){log(`${p.name}: Already holds a Rio invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/inviterio.jpeg')); log(`${p.name} receives a Viceroy's invitation to Rio — keep this card!`); } })),
+  ...Array(3).fill(null).map(()=>({ img:'images/invitemad.jpeg', isKept:true, heldType:'invite', dest:'Madras', heldLabel:'Nawab of Arcot\'s Invitation',
+    effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Madras')){log(`${p.name}: Already holds a Madras invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/invitemad.jpeg')); log(`${p.name} receives an invitation to the Nawab's banquet in Madras — keep this card!`); } })),
+  ...Array(3).fill(null).map(()=>({ img:'images/invitelondon.jpeg', isKept:true, heldType:'invite', dest:'London', heldLabel:'Royal Society Invitation',
+    effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='London')){log(`${p.name}: Already holds a Royal Society invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/invitelondon.jpeg')); log(`${p.name} receives an invitation to the Royal Society in London — keep this card!`); } })),
   // ── Bodleian Library extra invite — 2 in the land deck (gives card if not already held) ──
   { img:'images/bodleian.jpeg', isKept:true, oneOff:true, heldType:'opportunity', dest:'Bodleian Library', heldLabel:'Bodleian Library — Invitation',
     effect:(p,i)=>{ players[i].heldCards=players[i].heldCards||[]; players[i].heldCards.push({id:'bodleian_land_'+Date.now(),img:'images/bodleian.jpeg',faceUp:true,type:'opportunity',label:'Bodleian Library — Invitation',dest:'Bodleian Library',redeemed:false,isBodleianInvite:true}); renderHeldCards(i); log(`${p.name} receives a Bodleian invitation.`); } },
@@ -11610,12 +11693,94 @@ const tradeState = {
 
 function playersShareLocation() {
   if (players.length < 2) return false;
-  const n0 = playerNode(players[0]);
-  const n1 = playerNode(players[1]);
-  return n0 && n1 && n0.name && n0.name === n1.name;
+  // Exact same spot: aboard the same ship (at sea or on a trek), or standing at the
+  // same named place (port / trek destination), or on the very same map node.
+  const a = players[0], b = players[1];
+  if (a.shipId !== null && a.shipId !== undefined && a.shipId === b.shipId) return true;
+  const n0 = playerNode(a);
+  const n1 = playerNode(b);
+  if (!n0 || !n1) return false;
+  if (n0.name && n0.name === n1.name) return true;
+  return n0.x !== undefined && n0.x === n1.x && n0.y === n1.y;
 }
 
+
+// ════════════════════════════════════════════════
+//  MESSAGE BOARD — envelope beside each player's name; opens a shared note board
+// ════════════════════════════════════════════════
+const MSG_ENV_IMG = 'images/msg.jpg';      // swap to 'images/msg.png' if you upload a transparent PNG
+const msgBoard  = [];                      // { from, name, text, t }
+const msgUnread = [false, false];          // which player has unread messages (pulses their envelope)
+let   msgViewer = 0;                       // whose voice the open board writes in
+function _msgOnline() { return typeof window !== 'undefined' && window._mpActive; }
+function updateMsgEnvs() {
+  for (let i = 0; i < 2; i++) {
+    const b = document.getElementById('msg-env-p' + (i + 1));
+    if (!b) continue;
+    const show = NUM_PLAYERS >= 2 && players[i];
+    b.style.display = show ? '' : 'none';
+    const im = b.firstElementChild;
+    if (im && !im.getAttribute('src')) im.src = MSG_ENV_IMG;
+    b.classList.toggle('pulsing', !!msgUnread[i]);
+  }
+}
+function _renderMsgBoard() {
+  const log = document.getElementById('msg-log');
+  if (!log) return;
+  log.innerHTML = '';
+  if (!msgBoard.length) {
+    const e = document.createElement('div'); e.className = 'msg-empty';
+    e.textContent = 'No messages yet — leave a note for your fellow merchant.'; log.appendChild(e);
+  }
+  msgBoard.forEach(m => {
+    const d = document.createElement('div'); d.className = 'msg-item p' + (m.from + 1);
+    const h = document.createElement('div'); h.className = 'msg-head';
+    const n = document.createElement('span'); n.textContent = m.name || ('Player ' + (m.from + 1));
+    const t = document.createElement('span');
+    try { t.textContent = new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+    h.appendChild(n); h.appendChild(t);
+    const b = document.createElement('div'); b.className = 'msg-body'; b.textContent = m.text;
+    d.appendChild(h); d.appendChild(b); log.appendChild(d);
+  });
+  log.scrollTop = log.scrollHeight;
+}
+function _msgBoardOpen() { const o = document.getElementById('msg-overlay'); return !!o && o.style.display === 'flex'; }
+function openMsgBoard(clicker) {
+  msgViewer = _msgOnline() ? window._myPlayerIdx : clicker;   // online: always speak as yourself
+  msgUnread[msgViewer] = false;
+  updateMsgEnvs();
+  _renderMsgBoard();
+  document.getElementById('msg-overlay').style.display = 'flex';
+  setTimeout(() => { const i = document.getElementById('msg-input'); if (i) i.focus(); }, 50);
+}
+function closeMsgBoard() { document.getElementById('msg-overlay').style.display = 'none'; }
+function sendMsg() {
+  const inp = document.getElementById('msg-input');
+  const text = (inp.value || '').trim();
+  if (!text) return;
+  const m = { from: msgViewer, name: (players[msgViewer] || {}).name, text: text.slice(0, 500), t: Date.now() };
+  msgBoard.push(m); if (msgBoard.length > 200) msgBoard.shift();
+  inp.value = '';
+  if (_msgOnline()) { if (typeof window.syncAction === 'function') window.syncAction('msg_send', m); }
+  else { for (let i = 0; i < NUM_PLAYERS; i++) if (i !== msgViewer) msgUnread[i] = true; }   // pass-and-play: pulse the other player's envelope
+  _renderMsgBoard(); updateMsgEnvs();
+}
+function receiveMsg(m) {   // online: a message from the other browser
+  msgBoard.push(m); if (msgBoard.length > 200) msgBoard.shift();
+  if (_msgBoardOpen()) _renderMsgBoard();
+  else msgUnread[window._myPlayerIdx] = true;
+  updateMsgEnvs();
+}
+document.addEventListener('keydown', e => {
+  if (e.target && e.target.id === 'msg-input') {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+    else if (e.key === 'Escape') closeMsgBoard();
+  }
+}, true);
+
 function updateTradeBtns() {
+  try { updateMsgEnvs(); } catch (e) {}
   if (NUM_PLAYERS < 2) return;
   const canTrade = playersShareLocation();
   document.getElementById('trade-btn-p1').style.display = canTrade ? 'block' : 'none';
@@ -13806,12 +13971,16 @@ function _collectScoredItems(playerIdx) {
 
   function addItem(item) {
     if (!item) return;
-    // Dedup by img path (the stable identity), not the generated id string
-    const imgKey = (item.img || item.id || '').replace(/^.*\//, '').replace(/\.\w+$/, '').toLowerCase();
-    if (!imgKey || seen.has(imgKey)) return;
+    // Dedup by the item's OWN per-purchase id (or the object itself if it has none) — NOT by
+    // its picture. Genuine duplicates (3 pocket watches, 2 nutmeg graters...) share art, and
+    // collapsing them by image made Miscellanea fire wrongly, Geometrist unearnable, and
+    // duplicates score nothing. The dedup is still needed so one item referenced from two
+    // slot fields (or copied during online sync) is never counted twice.
+    const key = item.id ? String(item.id) : item;
+    if (seen.has(key)) return;
     const sc = getItemScore(item);
     if (!sc) return;
-    seen.add(imgKey);
+    seen.add(key);
     result.push({ item, sc });
   }
 
@@ -15651,7 +15820,7 @@ function _lobbyLaunch(gameRoom, role) {
   _lobbyStopTimers();
   _lobbySetCardState(mode, 'online-matched', 'Matched! Launching…');
   setTimeout(() => {
-    window.location.href = 'rivals.html?room=' + encodeURIComponent(gameRoom) + '&role=' + role + '&mode=' + mode;
+    window.location.href = window.location.pathname + '?room=' + encodeURIComponent(gameRoom) + '&role=' + role + '&mode=' + mode;
   }, 260);
 }
 
@@ -15887,6 +16056,7 @@ window.addEventListener('beforeunload', () => {
   const room = qs.get('room') || 'default';
   const role = qs.get('role') || 'host';
   const isHost = role === 'host';
+  const modeParam = qs.get('mode');   // 'rivals' | 'collab' — agreed in the lobby
   const myPlayerIdx = isHost ? 0 : 1;
   window._mpActive = mpActive;
   window._mpRoom = room;
@@ -16063,6 +16233,7 @@ window.addEventListener('beforeunload', () => {
   }
 
   function hideOpponentHand() {
+    if (gameMode === 'collab') return;   // Collaborative: hands are open
     const oppHeld = document.getElementById(isHost ? 'held-p2' : 'held-p1');
     if (oppHeld) oppHeld.style.display = 'none';
   }
@@ -16071,6 +16242,7 @@ window.addEventListener('beforeunload', () => {
     const ms = document.getElementById('mode-select-overlay');
     if (ms) ms.remove();
     _retireIntroOverlay();
+    if (modeParam === 'collab' || modeParam === 'rivals') gameMode = modeParam;
     initPlayers(2);
     hideOpponentHand();
     const cs = document.getElementById('char-select-overlay');
@@ -16168,6 +16340,8 @@ window.addEventListener('beforeunload', () => {
       stormState:  JSON.parse(JSON.stringify(stormState)),
       pirateState: JSON.parse(JSON.stringify(pirateState)),
       cabAllSlots: JSON.parse(JSON.stringify(cabAllSlots)),
+      cabAllState: JSON.parse(JSON.stringify(cabAllState)),
+      cabAllPlaced: JSON.parse(JSON.stringify(cabAllPlaced)),
       seaDeckIndex, landDeckIndex, oppDeckIndex,
       nagasakiVaseStock, nagasakiImariStock,
       bataviaShellIdx, seafanStock, seafanIdx,
@@ -16185,6 +16359,12 @@ window.addEventListener('beforeunload', () => {
 
   // ── apply incoming state ────────────────────────────────────────
   function applyFullState(s) {
+    const _before = {
+      cur: currentPIdx,
+      pirate: JSON.parse(JSON.stringify(pirateState)),
+      hits: ships.reduce((m, sh) => { m[sh.id] = sh.pirateHits || 0; return m; }, {})
+    };
+    if (s.currentPIdx !== currentPIdx) hideSpecViews();   // turn changed — drop the other player's mirrored popups
     applyingRemote = true; window._mpApplyingRemote = true;
     try {
       currentPIdx = s.currentPIdx; roundNumber = s.roundNumber; turnsThisRound = s.turnsThisRound;
@@ -16198,6 +16378,15 @@ window.addEventListener('beforeunload', () => {
       Object.keys(stormState).forEach(k => Object.assign(stormState[k], s.stormState[k]));
       s.pirateState.forEach((ps, i) => { if (pirateState[i]) Object.assign(pirateState[i], ps); });
       Object.keys(s.cabAllSlots).forEach(k => { cabAllSlots[k] = s.cabAllSlots[k]; });
+      if (s.cabAllState)  Object.keys(s.cabAllState).forEach(k => { cabAllState[k] = s.cabAllState[k]; });
+      if (s.cabAllPlaced) Object.keys(s.cabAllPlaced).forEach(k => { cabAllPlaced[k] = s.cabAllPlaced[k]; });
+      // Collaborative: both players share ONE cabinet — JSON round-trips turn the shared
+      // object into two copies, so re-link them to a single object again.
+      if (gameMode === 'collab' && cabAllSlots[0]) {
+        cabAllSlots[1] = cabAllSlots[0];
+        if (cabAllState[0])  cabAllState[1]  = cabAllState[0];
+        if (cabAllPlaced[0]) cabAllPlaced[1] = cabAllPlaced[0];
+      }
 
       seaDeckIndex = s.seaDeckIndex; landDeckIndex = s.landDeckIndex; oppDeckIndex = s.oppDeckIndex;
       nagasakiVaseStock = s.nagasakiVaseStock; nagasakiImariStock = s.nagasakiImariStock;
@@ -16220,6 +16409,7 @@ window.addEventListener('beforeunload', () => {
       _bodleianShown = s._bodleianShown;
 
       refreshWholeUI();
+      try { specPirateAfter(_before); } catch (e) { console.error('spec pirate', e); }
     } catch (e) {
       console.error('applyFullState failed', e);
     }
@@ -16227,6 +16417,7 @@ window.addEventListener('beforeunload', () => {
   }
 
   function refreshWholeUI() {
+    try { buildSVG(); } catch (e) {}   // redraw the journey line for whoever's turn it now is
     try { renderShips(); } catch (e) {}
     try { renderPlayerPawns(); } catch (e) {}
     try { renderStormTokens(); } catch (e) {}
@@ -16252,6 +16443,11 @@ window.addEventListener('beforeunload', () => {
   };
 
   window.onSync = function(d) {
+    if (d.type === 'msg_send')        { if (typeof receiveMsg === 'function') receiveMsg(d.data); return; }
+    if (d.type === 'spec_card')       { if (!iAmActive()) showSpecCard(d.data.img, d.data.name); return; }
+    if (d.type === 'spec_card_close') { hideSpecCard(); return; }
+    if (d.type === 'spec_port')       { if (!iAmActive()) { d.data.open ? showSpecPort(d.data.html) : hideSpecPort(); } return; }
+    if (d.type === 'spec_spin')       { if (!iAmActive()) specSpin(d.data.pIdx, d.data.rot); return; }
     if (d.type === 'char_select') {
       const idx = d.data.idx;
       chosenMerchant[idx] = { src: d.data.src, bx: d.data.bx, by: d.data.by, idx: d.data.mIdx };
@@ -16325,6 +16521,9 @@ window.addEventListener('beforeunload', () => {
       lock.style.cssText = 'position:fixed;inset:0;z-index:999998;display:none;'
         + 'background:rgba(10,10,15,0.28);';
       lock.addEventListener('click', (e) => {
+        // The message envelope stays usable while waiting for your turn
+        const _env = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList && el.classList.contains('msg-env'));
+        if (_env) { e.stopPropagation(); _env.click(); return; }
         console.log('[MP] click BLOCKED by turn-lock (currentPIdx=' + currentPIdx + ', myPlayerIdx=' + myPlayerIdx + ')');
         e.stopPropagation();
       }, true);
@@ -16373,6 +16572,150 @@ window.addEventListener('beforeunload', () => {
     }
     updateTurnLock();
   }, 250);
+
+
+  // ── Spectator mirror ────────────────────────────────────────────
+  // The turn lock keeps the waiting player from acting — but they should still SEE
+  // what the active player sees. Pirate battles are public in both modes. In
+  // Collaborative mode the drawn cards and the port screen are mirrored as well;
+  // in Rivals they stay private.
+  function isCollab()  { return gameMode === 'collab'; }
+  function iAmActive() { return currentPIdx === myPlayerIdx; }
+  function emit(type, data) { if (_voyageReallyStarted && iAmActive()) window.syncAction(type, data); }
+  function wrapFn(name, after) {
+    const orig = window[name];
+    if (typeof orig !== 'function') return;
+    window[name] = function () {
+      const r = orig.apply(this, arguments);
+      try { after.apply(this, arguments); } catch (e) { console.error('[MP] wrap ' + name, e); }
+      return r;
+    };
+  }
+
+  // Active side: announce card draws, dismissals and astrolabe spins
+  wrapFn('showCard', function (img) { if (isCollab()) emit('spec_card', { img: img, name: (players[currentPIdx] || {}).name }); });
+  wrapFn('dismissCard', function () { if (isCollab()) emit('spec_card_close', {}); });
+  wrapFn('spinAstrolabeDial', function (pIdx) { emit('spec_spin', { pIdx: pIdx, rot: pirateState[pIdx].dialRot }); });
+
+  // Active side: send a snapshot of the open port screen whenever it changes
+  let _portSendT = null, _portWasOpen = false;
+  function snapshotPort() {
+    const ov = document.getElementById('port-overlay');
+    if (!ov) return null;
+    const clone = ov.cloneNode(true);
+    const a = ov.querySelectorAll('img'), b = clone.querySelectorAll('img');
+    a.forEach((im, i) => { if (b[i]) b[i].setAttribute('src', im.src); });   // blob: cache URLs mean nothing on the other browser — use the real path
+    return clone.outerHTML;
+  }
+  function schedulePortSend() {
+    if (!isCollab() || !_voyageReallyStarted) return;
+    clearTimeout(_portSendT);
+    _portSendT = setTimeout(() => {
+      if (!iAmActive()) return;
+      const ov = document.getElementById('port-overlay');
+      const open = !!(ov && ov.classList.contains('open'));
+      if (open) { _portWasOpen = true; window.syncAction('spec_port', { open: true, html: snapshotPort() }); }
+      else if (_portWasOpen) { _portWasOpen = false; window.syncAction('spec_port', { open: false }); }
+    }, 180);
+  }
+  (function watchPort() {
+    const ov = document.getElementById('port-overlay');
+    if (!ov) return;
+    new MutationObserver(schedulePortSend).observe(ov, { subtree: true, childList: true, attributes: true, characterData: true });
+  })();
+
+  // Waiting side: read-only port view, drawn in its own iframe so it can't touch the real port screen
+  let _specFrame = null, _specHtml = null, _specCard = null, _specCardT = null;
+  function ensureSpecFrame() {
+    if (_specFrame) return;
+    const head = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(n => n.outerHTML).join('\n');
+    _specFrame = document.createElement('iframe');
+    _specFrame.id = 'mp-spec-port';
+    _specFrame.setAttribute('aria-hidden', 'true');
+    _specFrame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:999000;pointer-events:none;display:none;background:transparent;';
+    _specFrame.addEventListener('load', renderSpecPort);
+    _specFrame.srcdoc = '<!doctype html><html><head><meta charset="utf-8">' + head +
+      '<style>html,body{margin:0;background:transparent!important;overflow:hidden}</style></head><body><div id="mp-wrap"></div></body></html>';
+    document.body.appendChild(_specFrame);
+  }
+  function renderSpecPort() {
+    if (!_specFrame) return;
+    const doc = _specFrame.contentDocument;
+    const w = doc && doc.getElementById('mp-wrap');
+    if (!w) return;
+    if (_specHtml) { w.innerHTML = _specHtml; _specFrame.style.display = 'block'; }
+    else { w.innerHTML = ''; _specFrame.style.display = 'none'; }
+  }
+  function showSpecPort(html) { ensureSpecFrame(); _specHtml = html; renderSpecPort(); }
+  function hideSpecPort() { _specHtml = null; renderSpecPort(); }
+
+  // Waiting side: the card the other player just drew
+  function showSpecCard(img, name) {
+    if (!_specCard) {
+      _specCard = document.createElement('div');
+      _specCard.style.cssText = 'position:fixed;inset:0;z-index:999001;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;pointer-events:none;background:rgba(0,0,0,0.45);';
+      _specCard.innerHTML = '<div id="mp-spec-card-name" style="font:600 15px Cinzel,Georgia,serif;color:#f0dfc0;letter-spacing:.08em;text-shadow:0 2px 6px #000;"></div>' +
+        '<img id="mp-spec-card-img" style="max-height:72vh;max-width:80vw;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.8);">';
+      document.body.appendChild(_specCard);
+    }
+    document.getElementById('mp-spec-card-name').textContent = (name || 'Your partner') + ' draws…';
+    document.getElementById('mp-spec-card-img').src = img;
+    _specCard.style.display = 'flex';
+    clearTimeout(_specCardT);
+    _specCardT = setTimeout(hideSpecCard, 20000);   // safety net if the "closed" message is ever lost
+  }
+  function hideSpecCard() { if (_specCard) _specCard.style.display = 'none'; clearTimeout(_specCardT); }
+  function hideSpecViews() { hideSpecCard(); hideSpecPort(); }
+
+  // Waiting side: pirate battle visuals. State (steps, hits, battle on/off) arrives through full_state;
+  // this turns the changes into the same overlay / zoom / flashes the active player sees.
+  function specSpin(pIdx, rot) {
+    const pivot = document.getElementById('ast-dial-p' + pIdx);
+    if (!pivot) return;
+    if (!document.getElementById('battle-overlay')?.classList.contains('active')) { setBattleOverlay(true); zoomAstrolabe(pIdx); }
+    pivot.classList.add('visible');
+    pivot.style.transition = 'transform 3.6s cubic-bezier(0.12, 0.5, 0.3, 1.02)';
+    pivot.style.transform  = 'rotate(' + rot + 'deg)';
+  }
+  function specPirateAfter(b) {
+    // Hand-over: it just became MY turn — clear any battle visuals left over from watching
+    if (b.cur !== myPlayerIdx && currentPIdx === myPlayerIdx) {
+      hideSpecViews();
+      players.forEach((_, k) => {
+        if (pirateState[k] && !pirateState[k].inBattle) {
+          const st = document.getElementById('ast-stack-p' + k);
+          if (st) st.classList.remove('ast-battle', 'ast-clearing');
+          document.getElementById('ast-dial-p' + k)?.classList.remove('visible');
+          try { unzoomAstrolabe(k); } catch (e) {}
+        }
+      });
+      if (!pirateState[myPlayerIdx] || !pirateState[myPlayerIdx].inBattle) setBattleOverlay(false);
+      return;
+    }
+    if (currentPIdx === myPlayerIdx) return;          // I'm the one playing — my own screen already shows it
+    const i = currentPIdx, ps = pirateState[i], pb = b.pirate[i];
+    if (!ps) return;
+    players.forEach((_, k) => { try { renderAstrolabe(k, true); } catch (e) {} });
+    const stack = document.getElementById('ast-stack-p' + i);
+    const sh = players[i] && getShip(players[i].shipId);
+    const hitsNow = sh ? (sh.pirateHits || 0) : 0;
+    const hitsBefore = sh ? (b.hits[sh.id] !== undefined ? b.hits[sh.id] : hitsNow) : 0;
+    const overlayOn = !!document.getElementById('battle-overlay')?.classList.contains('active');
+    if (ps.inBattle && !overlayOn) {
+      setBattleOverlay(true); zoomAstrolabe(i);
+      if (stack) stack.classList.add('ast-battle');
+      if (!(pb && pb.inBattle)) firePiratesBanner(i);
+    } else if (!ps.inBattle && (overlayOn || (pb && pb.inBattle))) {
+      if (stack) stack.classList.remove('ast-battle', 'ast-clearing');
+      document.getElementById('ast-dial-p' + i)?.classList.remove('visible');
+      setBattleOverlay(false); unzoomAstrolabe(i);
+    }
+    if (hitsNow > hitsBefore) { flashAstrolabe(i, 'hit'); _flashStormStrike(i); }
+    else if (pb && ps.clearStepsDone > pb.clearStepsDone) {
+      flashAstrolabe(i, 'miss');
+      if (ps.inBattle && stack) { stack.classList.contains('ast-battle') ? stack.classList.replace('ast-battle', 'ast-clearing') : stack.classList.add('ast-clearing'); }
+    }
+  }
 
   function start() { updateTurnLock(); connect(); }
   if (document.readyState !== 'loading') start();
