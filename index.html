@@ -491,6 +491,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }  /* keep any t
   opacity: 0 !important;
   pointer-events: none;
 }
+.card-whip-up {
+  transition: transform 0.5s cubic-bezier(.45,0,.9,.35), opacity 0.5s ease !important;
+  transform: translateY(-340px) rotate(-8deg) !important;
+  opacity: 0 !important;
+  pointer-events: none;
+}
 .card-fade-cold {
   animation: cardRiseFade 1.4s ease-in forwards !important;
   pointer-events: none;
@@ -607,6 +613,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }  /* keep any t
   border-radius: 3px;
 }
 #tavern-close:hover { border-color: #d4a855; }
+#tavern-msg {
+  position: absolute; left: 4%; bottom: calc(6% + 190px); z-index: 6; max-width: 70%;
+  font-family: 'IM Fell English', serif; font-style: italic; font-size: 0.95rem; color: #f0dcae;
+  text-shadow: 0 1px 4px #000, 0 0 10px #000; opacity: 0; transition: opacity 0.4s; pointer-events: none;
+}
 #tavern-informant-area {
   position: absolute;
   left: 4%;
@@ -3188,6 +3199,7 @@ body.solo-mode #ast-bay-p1 { display: none !important; }  /* P1's bay is the RIG
   <div id="tavern-scene">
     <button id="tavern-close" onclick="closeTavern()">✕ Leave</button>
     <img src="images/taverninterior.jpg" alt="The Tavern">
+    <div id="tavern-msg"></div>
     <div id="tavern-informant-area">
       <div class="buy-item-frame" onclick="buyTavernTip()" style="cursor:pointer;">
         <img id="tavern-informant-img" src="images/taverninformant.jpeg" style="width:100%;height:100%;object-fit:cover;">
@@ -8835,18 +8847,27 @@ function openTavern() {
     document.getElementById('tavern-overlay').classList.remove('visible');
     return;
   }
+  _tavernBusy = false;
   const pick = TAVERN_INFORMANTS[Math.floor(Math.random() * TAVERN_INFORMANTS.length)];
   document.getElementById('tavern-informant-img').src = pick;
   document.getElementById('tavern-overlay').classList.add('visible');
 }
 
+function _tavernMsg(t) {
+  const m = document.getElementById('tavern-msg'); if (!m) return;
+  m.textContent = t || ''; m.style.opacity = t ? '1' : '0';
+  clearTimeout(_tavernMsg._t);
+  if (t) _tavernMsg._t = setTimeout(() => { m.style.opacity = '0'; }, 4500);
+}
 function closeTavern() {
+  _tavernMsg('');
   document.getElementById('tavern-overlay').classList.remove('visible');
 }
 
+let _tavernBusy = false;
 function buyTavernTip() {
   const p = cp();
-  if (p.tavernUsedAtCape) return;
+  if (p.tavernUsedAtCape || _tavernBusy) return;
   // Snapshot the exact pre-payment currency — payPrice() for 'ingots' can partially
   // convert from silver, so a flat "+2 ingots" refund would NOT correctly undo it.
   const _preSilver = p.silver;
@@ -8854,8 +8875,10 @@ function buyTavernTip() {
   if (!payPrice(p, 2, 'ingots')) {
     log(`${p.name}: Not enough ingots — the merchant wants 2.`);
     setStatus('Not enough ingots (2 needed) for the tavern tip.');
+    _tavernMsg('Insufficient silver — the tip costs 2 ingots.');
     return;
   }
+  _tavernBusy = true;
   updateInventory(currentPIdx);
   p.tavernUsedAtCape = true;
   // Hide the icon on the port screen right away — the screen underneath was
@@ -8878,14 +8901,17 @@ function buyTavernTip() {
       p.tavernUsedAtCape = false;
       log(`${p.name}'s tip turns out to be stale — the merchant refunds the 2 ingots.`);
       updateInventory(currentPIdx);
+      _tavernBusy = false;
       // Reopen right away so they can try again — unless that stale draw was
       // the deck's very last card, in which case there's genuinely nothing
       // left to sell; openTavern() itself will quietly stay closed for that.
       openTavern();
+      _tavernMsg('That tip was stale — your silver is returned. Ask again if you wish.');
       return;
     }
+    _tavernBusy = false;
     closeTavern();
-  });
+  }, { skipDuplicates: true });
 }
 
 // Bodleian: hovering a face-up choice blows it up full-screen so the text is readable,
@@ -9011,7 +9037,7 @@ function openBodleianPort() {
       // reveal this visit — leave that slot empty, nothing to click.
       const card = visit.cards[i];
       if (img) {
-        img.classList.remove('card-fade-cold', 'card-whip-down');
+        img.classList.remove('card-fade-cold', 'card-whip-down', 'card-whip-up');
         img.style.transition = 'none';
         if (card) { img.style.opacity = '1'; img.src = card.img; }
         else      { img.style.opacity = '0'; img.src = 'images/img-card-back.jpg'; }
@@ -9062,7 +9088,7 @@ function _revealBodleianCards(slots) {
     const slot = slots[i];
     const img  = slot?.querySelector('.bod-card-face');
     if (!img || !card) return;
-    img.classList.remove('card-fade-cold', 'card-whip-down');
+    img.classList.remove('card-fade-cold', 'card-whip-down', 'card-whip-up');
     img.src = card.img;
     img.style.transition = 'none'; img.style.opacity = '1';
     slot.style.pointerEvents = 'none';
@@ -9104,7 +9130,7 @@ function _expireBodleianSlot(i, slot, card, dead) {
   const img = slot?.querySelector('.bod-card-face');
   const info = _singularInfoFor(card);
   const label = info ? info.label : card.label;
-  if (img) img.classList.add(dead ? 'card-fade-cold' : 'card-whip-down');
+  if (img) img.classList.add(dead ? 'card-fade-cold' : 'card-whip-up');
   slot.onclick = null;
   slot.onmouseenter = null; slot.onmouseleave = null; slot.onmousemove = null;
   _hideBodPreview();
@@ -9114,6 +9140,7 @@ function _expireBodleianSlot(i, slot, card, dead) {
 
   const di = oppDeck.indexOf(card);
   if (di >= 0) { oppDeck.splice(di, 1); if (di < oppDeckIndex) oppDeckIndex--; }
+  if (!dead) oppDeck.push(card);   // a lead only duplicated goes back to the bottom of the pile; a dead one is gone for good
   oppDeckIndex = oppDeck.length ? (oppDeckIndex % oppDeck.length) : 0;
   visit.cards[i] = null;
 }
@@ -9178,7 +9205,7 @@ function selectBodleianCard(idx) {
     setTimeout(() => {
       const hand = document.getElementById(`held-p${currentPIdx + 1}`);
       const el = hand && hand.querySelector(`[data-card-id="${newCardId}"]`);
-      if (el) el.classList.add('card-whip-down');
+      if (el) el.classList.add('card-whip-up');
       setTimeout(() => {
         const idx2 = (p.heldCards||[]).findIndex(hc => hc.id === newCardId);
         if (idx2 >= 0) p.heldCards.splice(idx2, 1);
@@ -9853,6 +9880,7 @@ function boardCapeTavern() {
   if (!p.cardDrawn) { triggerPeekBounce(); return; }
   if (p.tavernUsedAtCape) { setStatus('Already visited the tavern this stay — leave the Cape for a fresh one.'); return; }
   if (!_tavernTipsAvailable()) { setStatus('The tavern has nothing left to offer.'); return; }
+  if (ships.some(sh => sh.id === p.shipId && sh.routeId === 'cape_tavern')) return;   // already booked on the tavern boat
   const s = { id:nextShipId++, routeId:'cape_tavern', nodeIndex:0, unmanned:false };
   ships.push(s); p.shipId = s.id; p.disembarked = false; p.landLocation = null;
   log(`${p.name} heads off to the tavern.`);
@@ -10733,7 +10761,7 @@ function _singularInfoFor(card) { return SINGULAR_ITEMS.find(s => s.match(card))
 function _animateDiscardHeldCard(playerIdx, cardId, animClass, logMsg) {
   const hand = document.getElementById(`held-p${playerIdx + 1}`);
   const el = hand && hand.querySelector(`[data-card-id="${cardId}"]`);
-  const duration = animClass === 'card-whip-down' ? 520 : 1400;
+  const duration = (animClass === 'card-whip-down' || animClass === 'card-whip-up') ? 520 : 1400;
   if (el) el.classList.add(animClass);
   if (logMsg) log(logMsg);
   setTimeout(() => {
@@ -10782,7 +10810,8 @@ function _purgeDeadOpCards() {
   oppDeckIndex = oppDeck.length ? (oppDeckIndex % oppDeck.length) : 0;
 }
 
-function drawOpportunityCard(playerIdx, onOutcome) {
+function drawOpportunityCard(playerIdx, onOutcome, opts) {
+  const _skipDupsPaid = !!(opts && opts.skipDuplicates);   // only the Tavern (a paid tip) passes over leads you already hold
   // Safety net: this function is the actual ground truth for "a card was drawn this
   // turn" — a player ending up here (however they got here — a direct draw, or a
   // tip-off card's effect) has definitely drawn, so the turn-end gate must reflect
@@ -10804,12 +10833,25 @@ function drawOpportunityCard(playerIdx, onOutcome) {
   // the player already holds are skipped — but left in the deck so others can still draw them.
   const n = oppDeck.length;
   let drawIdx = -1;
+  const _skippedDups = [];   // unique-item leads this player already holds — passed over, sent to the bottom of the pile
   for (let off = 0; off < n; off++) {
     const i = (oppDeckIndex + off) % n;
     const c = oppDeck[i];
     const isPerpetual = c.img && (c.img.includes('op-lapidary') || c.img.includes('op-silvermith'));
     if (isPerpetual && (players[playerIdx].heldCards||[]).some(hc => hc.img === c.img)) continue;
+    const _si = _singularInfoFor(c);
+    if (_skipDupsPaid && _si && (players[playerIdx].heldCards||[]).some(hc => _si.match(hc))) { _skippedDups.push(c); continue; }
     drawIdx = i; break;
+  }
+  if (_skippedDups.length) {
+    // Move the passed-over duplicates to the bottom, keeping the draw position on the card after the one drawn
+    const drawnCard = drawIdx >= 0 ? oppDeck[drawIdx] : null;
+    const follower = drawIdx >= 0 ? oppDeck.find((c, k) => k > drawIdx && !_skippedDups.includes(c)) : null;
+    oppDeck = oppDeck.filter(c => !_skippedDups.includes(c)).concat(_skippedDups);
+    if (drawnCard) drawIdx = oppDeck.indexOf(drawnCard);
+    oppDeckIndex = follower ? oppDeck.indexOf(follower) : 0;
+    // keep the pointer logic below working: it re-derives the index from drawIdx after splicing
+    if (drawIdx >= 0) oppDeckIndex = drawIdx;
   }
 
   if (drawIdx < 0) {
@@ -10861,7 +10903,7 @@ function drawOpportunityCard(playerIdx, onOutcome) {
     setTimeout(() => {
       const hand = document.getElementById(`held-p${playerIdx + 1}`);
       const el = hand && hand.querySelector(`[data-card-id="${newCardId}"]`);
-      if (el) el.classList.add('card-whip-down');
+      if (el) el.classList.add('card-whip-up');
       setTimeout(() => {
         const p = players[playerIdx];
         const idx = (p.heldCards||[]).findIndex(hc => hc.id === newCardId);
@@ -10996,8 +11038,11 @@ function openInviteEvent() {
     slot.style.display = i < cards.length ? '' : 'none';
     slot.onmouseenter = slot.onmouseleave = slot.onmousemove = null;
     if (img) { img.style.transition = 'none'; img.style.opacity = '1'; img.src = 'images/img-card-back.jpg'; }
-    slot.onclick = () => pickInviteCard(i);
+    slot.onclick = () => { if (Date.now() < (_inviteEvt && _inviteEvt.readyAt || 0)) return; pickInviteCard(i); };
   });
+  _inviteEvt.readyAt = Date.now() + 1300;   // clicks that were really meant for the card just dismissed are ignored for a beat
+  _inviteSlots().forEach(sl => { sl.style.pointerEvents = 'none'; });
+  setTimeout(() => { _inviteSlots().forEach(sl => { if (!_inviteEvt || !_inviteEvt.picked) sl.style.pointerEvents = ''; }); }, 1300);
   ov.style.display = 'flex'; ov.style.opacity = '0'; void ov.offsetWidth;
   ov.style.opacity = '1';
   if (typeof aiPlayers !== 'undefined' && aiPlayers[currentPIdx]) {   // the computer picks for itself
@@ -11017,7 +11062,7 @@ function pickInviteCard(i) {
   const slots = _inviteSlots();
   slots.forEach((sl, k) => {            // the cards not picked vanish completely, leaving the backdrop clear
     sl.onclick = null; sl.onmouseenter = null; sl.onmouseleave = null; sl.onmousemove = null;
-    if (k !== i) { sl.style.pointerEvents = 'none'; sl.style.transition = 'opacity 0.4s'; sl.style.opacity = '0'; setTimeout(() => { sl.style.display = 'none'; }, 450); }
+    if (k !== i) { sl.style.pointerEvents = 'none'; sl.style.transition = 'opacity 0.4s'; sl.style.opacity = '0'; }   // stays in the layout (invisible) so the picked card keeps its left / middle / right position
   });
   const img = slots[i].querySelector('.inv-card-face');
   img.style.transition = 'opacity 0.3s'; img.style.opacity = '0';
@@ -11046,7 +11091,7 @@ function pickInviteCard(i) {
   if (gone) ev.after = () => _animateDiscardHeldCard(currentPIdx, newCardId, 'card-fade-cold', `${p.name}: word was already stale — the ${info.label} is long gone.`);
   else if (held) ev.after = () => {
     log(`${p.name} already knows this lead on the ${info.label} — sets it aside for someone else to hear.`);
-    _animateDiscardHeldCard(currentPIdx, newCardId, 'card-whip-down');
+    _animateDiscardHeldCard(currentPIdx, newCardId, 'card-whip-up');
     setTimeout(() => oppDeck.push(chosen), 600);
   };
   setTimeout(() => { const b = document.getElementById('invite-event-btn'); if (b) b.style.display = 'block'; }, 900);
@@ -11155,13 +11200,13 @@ const LAND_CARD_TEMPLATES = [
     } },
 
   // ── Invitations (kept, face down, redeemed at destination) — 3 of 3 types ──
-  ...Array(3).fill(null).map(()=>({ img:'images/invitenag.jpeg', isKept:true, heldType:'invite', dest:'Nagasaki', heldLabel:'Nagasaki Bugyō Invitation',
+  ...Array(2).fill(null).map(()=>({ img:'images/invitenag.jpeg', isKept:true, heldType:'invite', dest:'Nagasaki', heldLabel:'Nagasaki Bugyō Invitation',
     effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Nagasaki')){log(`${p.name}: Already holds a Nagasaki invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/invitenag.jpeg')); log(`${p.name} receives an invitation to Nagasaki — keep this card!`); } })),
-  ...Array(3).fill(null).map(()=>({ img:'images/inviterio.jpeg', isKept:true, heldType:'invite', dest:'Rio', heldLabel:'Viceroy\'s Invitation',
+  ...Array(2).fill(null).map(()=>({ img:'images/inviterio.jpeg', isKept:true, heldType:'invite', dest:'Rio', heldLabel:'Viceroy\'s Invitation',
     effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Rio')){log(`${p.name}: Already holds a Rio invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/inviterio.jpeg')); log(`${p.name} receives a Viceroy's invitation to Rio — keep this card!`); } })),
-  ...Array(3).fill(null).map(()=>({ img:'images/invitemad.jpeg', isKept:true, heldType:'invite', dest:'Madras', heldLabel:'Nawab of Arcot\'s Invitation',
+  ...Array(2).fill(null).map(()=>({ img:'images/invitemad.jpeg', isKept:true, heldType:'invite', dest:'Madras', heldLabel:'Nawab of Arcot\'s Invitation',
     effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='Madras')){log(`${p.name}: Already holds a Madras invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/invitemad.jpeg')); log(`${p.name} receives an invitation to the Nawab's banquet in Madras — keep this card!`); } })),
-  ...Array(3).fill(null).map(()=>({ img:'images/invitelondon.jpeg', isKept:true, heldType:'invite', dest:'London', heldLabel:'Royal Society Invitation',
+  ...Array(2).fill(null).map(()=>({ img:'images/invitelondon.jpeg', isKept:true, heldType:'invite', dest:'London', heldLabel:'Royal Society Invitation',
     effect:(p,i)=>{ if((players[i].heldCards||[]).some(h=>h.type==='invite'&&h.dest==='London')){log(`${p.name}: Already holds a Royal Society invitation — card returned to pack.`);return;} giveHeldCard(i, LAND_CARD_TEMPLATES.find(c=>c.img==='images/invitelondon.jpeg')); log(`${p.name} receives an invitation to the Royal Society in London — keep this card!`); } })),
   // ── Bodleian Library extra invite — 2 in the land deck (gives card if not already held) ──
   { img:'images/bodleian.jpeg', isKept:true, oneOff:true, heldType:'opportunity', dest:'Bodleian Library', heldLabel:'Bodleian Library — Invitation',
