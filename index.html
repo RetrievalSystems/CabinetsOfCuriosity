@@ -9004,6 +9004,7 @@ function openBodleianPort() {
     slot.classList.remove('chosen');
     slot.style.pointerEvents = '';
     const img = slot.querySelector('.bod-card-face');
+    if (visit._sliding) return;                 // cards are mid slide-in — a repeat call must not disturb them
     if (visit.revealed) {
       // Cards already turned this visit — show them face-up; a click selects.
       // A null entry means that card already expired (dead/duplicate) on an earlier
@@ -9023,25 +9024,25 @@ function openBodleianPort() {
         slot.onmouseenter = null; slot.onmouseleave = null; slot.onmousemove = null;
       }
     } else {
-      // Face-down — first click reveals all three and spends the invitation once
-      if (img) { img.style.transition = 'none'; img.style.opacity = '1'; img.src = 'images/img-card-back.jpg'; }
-      slot.onmouseenter = null; slot.onmouseleave = null; slot.onmousemove = null;
-      slot.onclick = () => {
-        const v = _bodleianVisits[currentPIdx];
-        if (!v || v.revealed) return;
-        const p2 = cp();
-        const idx2 = (p2.heldCards||[]).findIndex(hc => hc.isBodleianInvite);
-        if (idx2 >= 0) {
-          p2.heldCards.splice(idx2, 1);
-          p2.reputation = Math.min(10, (p2.reputation ?? 5) + 2);
-          renderHeldCards(currentPIdx); updateRepMarker(currentPIdx);
-          log(`${p2.name}: Bodleian invitation used — +2 reputation!`);
-        }
-        v.revealed = true;
-        _revealBodleianCards(slots);
-      };
+      // First showing: the invitation is spent and the three cards slide in face-up, one after another
+      if (img) { img.style.transition = 'none'; img.style.opacity = '0'; }
+      slot.onclick = null; slot.onmouseenter = null; slot.onmouseleave = null; slot.onmousemove = null;
     }
   });
+
+  if (!visit.revealed) {
+    const p2 = cp();
+    const idx2 = (p2.heldCards||[]).findIndex(hc => hc.isBodleianInvite);
+    if (idx2 >= 0) {
+      p2.heldCards.splice(idx2, 1);
+      p2.reputation = Math.min(10, (p2.reputation ?? 5) + 2);
+      renderHeldCards(currentPIdx); updateRepMarker(currentPIdx);
+      log(`${p2.name}: Bodleian invitation used — +2 reputation!`);
+    }
+    visit.revealed = true; visit._sliding = true;
+    setTimeout(() => _revealBodleianCards(slots), _firstShow ? 900 : 100);
+    setTimeout(() => { delete visit._sliding; }, (_firstShow ? 900 : 100) + 40 + 2 * 260 + 700);
+  }
 
   // Postcard fades in (only on the first show — re-entrant calls must not reset it)
   if (_firstShow) {
@@ -9056,26 +9057,32 @@ function openBodleianPort() {
 
 function _revealBodleianCards(slots) {
   const visit = _bodleianVisits[currentPIdx];
-  // Flip all three face-up simultaneously, then enable selection clicks
+  // Cards arrive face-up, sliding in from the right one after another, then selection is enabled
   _bodleianPeeked.forEach((card, i) => {
     const slot = slots[i];
     const img  = slot?.querySelector('.bod-card-face');
-    if (!img) return;
+    if (!img || !card) return;
     img.classList.remove('card-fade-cold', 'card-whip-down');
-    img.style.transition = 'opacity 0.3s';
-    img.style.opacity = '0';
+    img.src = card.img;
+    img.style.transition = 'none'; img.style.opacity = '1';
+    slot.style.pointerEvents = 'none';
+    slot.style.transition = 'none';
+    slot.style.transform = 'translateX(110vw)';
+    slot.style.opacity = '0';
+    void slot.offsetWidth;
     setTimeout(() => {
-      img.src = card.img;
-      img.style.opacity = '1';
-    }, 300);
-    // Re-wire onclick to selection after reveal
+      slot.style.transition = 'transform 0.55s cubic-bezier(.2,.8,.25,1), opacity 0.3s ease';
+      slot.style.transform = 'translateX(0)';
+      slot.style.opacity = '1';
+    }, 40 + i * 260);
+    // Once landed: hand control back to the stylesheet and wire selection
     setTimeout(() => {
+      slot.style.transition = ''; slot.style.transform = ''; slot.style.opacity = '';
       slot.style.pointerEvents = '';
       slot.onclick = () => selectBodleianCard(i);
       _wireBodHover(slot, card.img);
       // Singular item already claimed, or a duplicate of one this player already holds —
-      // let the player see what it was for a beat, then it plays its normal exit and
-      // actually leaves the selection, same as it would anywhere else in the game.
+      // let the player see what it was for a beat, then it plays its normal exit.
       const info = _singularInfoFor(card);
       if (info) {
         const dead = info.stock() <= 0;
@@ -9084,7 +9091,7 @@ function _revealBodleianCards(slots) {
           setTimeout(() => _expireBodleianSlot(i, slot, card, dead), 900);
         }
       }
-    }, 650);
+    }, 40 + i * 260 + 650);
   });
 }
 
@@ -10980,12 +10987,12 @@ function openInviteEvent() {
   _inviteEvt = { cards, picked: false, after: null };
   document.getElementById('invite-event-bg').style.backgroundImage = `url('${INVITE_DEST_ART[iv.dest] || PORT_IMAGES[iv.dest] || ''}')`;
   document.getElementById('invite-event-title').textContent = iv.label;
-  document.getElementById('invite-event-sub').textContent = 'Choose one card — only the card you turn over is yours to keep.';
+  document.getElementById('invite-event-sub').textContent = '';
   const btn = document.getElementById('invite-event-btn'); btn.style.display = 'none';
   _hideBodPreview();
   _inviteSlots().forEach((slot, i) => {
     const img = slot.querySelector('.inv-card-face');
-    slot.classList.remove('chosen'); slot.style.pointerEvents = '';
+    slot.classList.remove('chosen'); slot.style.pointerEvents = ''; slot.style.opacity = ''; slot.style.transition = '';
     slot.style.display = i < cards.length ? '' : 'none';
     slot.onmouseenter = slot.onmouseleave = slot.onmousemove = null;
     if (img) { img.style.transition = 'none'; img.style.opacity = '1'; img.src = 'images/img-card-back.jpg'; }
@@ -11008,7 +11015,10 @@ function pickInviteCard(i) {
   _hideBodPreview();
   const p = cp(), iv = p.inviteVisit;
   const slots = _inviteSlots();
-  slots.forEach((sl, k) => { sl.onclick = null; if (k !== i) sl.classList.add('chosen'); });   // the others stay face-down and fade back
+  slots.forEach((sl, k) => {            // the cards not picked vanish completely, leaving the backdrop clear
+    sl.onclick = null; sl.onmouseenter = null; sl.onmouseleave = null; sl.onmousemove = null;
+    if (k !== i) { sl.style.pointerEvents = 'none'; sl.style.transition = 'opacity 0.4s'; sl.style.opacity = '0'; setTimeout(() => { sl.style.display = 'none'; }, 450); }
+  });
   const img = slots[i].querySelector('.inv-card-face');
   img.style.transition = 'opacity 0.3s'; img.style.opacity = '0';
   setTimeout(() => { img.src = chosen.img; img.style.opacity = '1'; _wireBodHover(slots[i], chosen.img); }, 300);
@@ -11026,7 +11036,7 @@ function pickInviteCard(i) {
   log(`${p.name} is introduced to "${chosen.label}" at the ${iv ? iv.dest : ''} gathering (+2 reputation).`);
   p.inviteVisit = null;
   renderHeldCards(currentPIdx);
-  document.getElementById('invite-event-sub').textContent = `You turn over: ${chosen.label}`;
+  document.getElementById('invite-event-sub').textContent = '';
 
   // Dead / duplicate singular leads get the same treatment as any other opportunity draw —
   // played out once the player has seen the card and closed the scene.
