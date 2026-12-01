@@ -2045,6 +2045,14 @@ body:has(#cab-overlay.open) #cabinet-btn { display: none !important; }
   padding:6px 8px; margin-bottom:5px; cursor:grab; user-select:none; transition:border-color .2s,transform .15s; }
 .cab-inv-item:hover { border-color:rgba(212,168,85,.55); transform:translateX(3px); }
 .cab-inv-item.dragging { opacity:.35; }
+.cab-inv-item.cab-carried { border:1px solid rgba(212,168,85,.75); border-left:3px solid rgba(232,190,95,.95); background:rgba(70,45,10,.8); box-shadow:0 0 8px rgba(212,168,85,.25); }
+.cab-inv-item.cab-stays { opacity:.62; border-left:2px dashed rgba(212,168,85,.25); }
+.cab-carry-line { font-family:'Cinzel',serif; font-size:.5rem; letter-spacing:.2em; text-transform:uppercase;
+  color:rgba(212,168,85,.45); margin:8px 0 5px; padding-top:6px; border-top:1px solid rgba(212,168,85,.15); }
+.cab-carry-line:first-child { border-top:none; margin-top:0; padding-top:0; }
+.cab-carry-tog { margin-left:auto; font-family:'Cinzel',serif; font-size:.5rem; letter-spacing:.1em; color:rgba(212,168,85,.0);
+  cursor:pointer; padding:3px 4px; transition:color .2s; white-space:nowrap; }
+.cab-inv-item:hover .cab-carry-tog { color:rgba(212,168,85,.75); }
 .cab-inv-item.placed { opacity:.2; cursor:not-allowed; pointer-events:none; }
 .cab-inv-locked .cab-inv-item:not(.placed) { cursor:not-allowed; opacity:.4; pointer-events:none; }
 .cab-inv-thumb { width:54px; height:76px; object-fit:cover; flex-shrink:0;
@@ -7099,6 +7107,7 @@ function zoomOut() {
 const SHIP_OFFSETS = [{x:0,y:0},{x:6,y:5},{x:-6,y:5},{x:0,y:10}];
 
 function renderShips() {
+  _xorGuard();
   const container = document.getElementById('ship-tokens');
 
   ships.forEach((s, idx) => {
@@ -7212,6 +7221,7 @@ function zoomToCurrent() { zoomToNode(playerNode(cp()), 3.8); }
 //  HUD
 // ════════════════════════════════════════════════
 function updateHUD() {
+  _xorGuard();
   players.forEach((p, i) => {
     const n   = playerNode(p);
     const idx = i + 1;
@@ -7319,6 +7329,7 @@ function openPort(portName, portImg) {
   // on whichever browser happened to process them, trek handoffs, etc.), rather
   // than trying to individually gate each call site.
   if (typeof window !== 'undefined' && window._mpActive && currentPIdx !== window._myPlayerIdx) return;
+  setTimeout(() => { try { if (cp() && cp().shipId === null) window._portShipSnap = { pIdx: currentPIdx, ids: ships.map(x => x.id) }; } catch (e) {} }, 0);   // after the port has set up its ships
   // ── Geographic disambiguation: Haarlem/Leiden nodes sit close to Delft's hotspot radius ──
   // When the Delft hotspot fires but the player is actually at a Leiden node, correct the port name.
   try {
@@ -8118,6 +8129,23 @@ function payPrice(p, amount, currency) {
   return true;
 }
 
+// Small centred note: "Inventory full" (fades by itself, never blocks clicks)
+function _invFull() {
+  let el = document.getElementById('inv-full-note');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'inv-full-note';
+    el.style.cssText = "position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:1000000;pointer-events:none;" +
+      "background:rgba(14,8,3,.94);border:1px solid rgba(212,168,85,.6);border-radius:4px;padding:14px 30px;" +
+      "font-family:'Cinzel',serif;font-size:.85rem;letter-spacing:.2em;color:#e8c878;text-transform:uppercase;" +
+      "box-shadow:0 8px 40px rgba(0,0,0,.8);opacity:0;transition:opacity .25s;";
+    el.textContent = 'Inventory full';
+    document.body.appendChild(el);
+  }
+  el.style.opacity = '1';
+  clearTimeout(_invFull._t);
+  _invFull._t = setTimeout(() => { el.style.opacity = '0'; }, 1700);
+}
+
 function buyPortItem(item) {
   const p = cp();
   // Inventory cap — max 6 items
@@ -8129,7 +8157,7 @@ function buyPortItem(item) {
   const consumesOne = !!(item.consumes || item._consumeItem || _reqIsPrefix);
   const INV_MAX = 6;
   if ((p.items||[]).length >= INV_MAX && !consumesOne) {
-    setStatus(`${p.name}: Inventory full — sell or cabinet an item before buying more.`);
+    _invFull();
     return;
   }
 
@@ -8420,7 +8448,7 @@ function buyNagasakiVase() {
   const p = cp();
   if (nagasakiVaseStock <= 0) { setStatus('The Arita vases are sold out.'); return; }
   if (boughtThisTurn.has('nagasaki_vase')) { setStatus('One Arita vase per turn — return next turn.'); return; }
-  if ((p.items||[]).length >= 6) { setStatus('Your hold is full — make room before buying more.'); return; }
+  if ((p.items||[]).length >= 6) { _invFull(); return; }
   if (!payPrice(p, 5, 'ingots')) { log(`${p.name}: Need 5 ingots for the vase.`); return; }
   p.items = p.items || [];
   p.items.push({ id:'nagasakivase3_'+Date.now(), img:'images/nagasakivase3.png', label:'Arita Gourd Vase', type:'goods', price:5 });
@@ -8433,7 +8461,7 @@ function buyNagasakiImari() {
   const p = cp();
   if (nagasakiImariStock <= 0) { setStatus('The Imari vases are sold out.'); return; }
   if (boughtThisTurn.has('nagasaki_imari')) { setStatus('One Imari vase per turn — return next turn.'); return; }
-  if ((p.items||[]).length >= 6) { setStatus('Your hold is full — make room before buying more.'); return; }
+  if ((p.items||[]).length >= 6) { _invFull(); return; }
   if (!payPrice(p, 16, 'ingots')) { log(`${p.name}: Need 16 ingots for the Imari vase.`); return; }
   p.items = p.items || [];
   p.items.push({ id:'imari2_'+Date.now(), img:'images/nagasakivasei2.png', label:'Imari Covered Vase', type:'goods', price:16 });
@@ -8537,7 +8565,7 @@ const SHELL_ITEM_PREFIXES = ['shellglory','wenteltrap','scorpionconch','venuscom
 // sale list even though their ids share the 'shellnaut' prefix; only the raw shell sells.
 const SHELL_ITEM_EXCLUDE  = ['shellnautpeeled','shellnautmount'];
 // Mineral/gem item prefixes
-const MINERAL_ITEM_PREFIXES = ['amethyst','imperialtopaz','apatite','op-moonstone','moonstone','tourmaline','rainbowtourmaline','jadeball','ruby','cobalt'];
+const MINERAL_ITEM_PREFIXES = ['amethyst','imperialtopaz','apatite','op-moonstone','moonstone','tourmaline','rainbowtourmaline','jadeball','ruby','cobalt','treeagate','tree-agate'];
 
 function _isShell(item)   {
   const id=(item.id||'').toLowerCase(), img=(item.img||'').replace(/^.*\//,'').toLowerCase();   // also match by picture: ids vary by how the item was bought
@@ -8570,8 +8598,9 @@ function _openConchSell() {
     cont.innerHTML = '<div style="font-family:Cinzel,serif;font-size:0.48rem;color:rgba(212,168,85,0.45);text-align:center;line-height:1.6;margin-top:4px;">No shells<br>to sell</div>';
   } else {
     shells.forEach(item => {
-      const fr = _makeSellFrame(item, (item.price||0)*10, item.priceCurrency||'silver', () => {
-        _doSellItem(item, 10, 'conchologist — Haarlem');
+      const _ingots = _conchPayoutIngots(item);
+      const fr = _makeSellFrame(item, _ingots, 'ingots', () => {
+        _doSellItem(item, 10, 'conchologist — Haarlem', { asIngots: true });
         _openConchSell();
       });
       cont.appendChild(fr);
@@ -8600,6 +8629,12 @@ function _openMineralSell() {
   area.style.display = 'flex';
 }
 
+// The conchologist pays ten times the price. Prices are in silver coins (10 coins = 1 ingot),
+// so a shell bought for 3 coins sells for 30 coins' worth = 3 ingots — paid in ingots.
+function _conchPayoutIngots(item) {
+  const coins = (item.priceCurrency === 'ingots') ? (item.price||0) * 10 : (item.price||0);
+  return Math.round(coins * 10 / 10);
+}
 function _makeSellFrame(item, payout, currency, onSell) {
   const fr = document.createElement('div');
   fr.style.cssText = 'width:80px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;';
@@ -8608,7 +8643,7 @@ function _makeSellFrame(item, payout, currency, onSell) {
   img.style.cssText = 'width:80px;height:112px;object-fit:cover;border-radius:3px;border:2px solid #d4a832;box-shadow:0 0 14px rgba(212,168,50,0.7);transition:transform .15s;';
   const lbl = document.createElement('div');
   lbl.style.cssText = 'font-family:Cinzel,serif;font-size:0.45rem;color:#d4a832;text-align:center;';
-  lbl.textContent = `×${Math.round(payout/(item.price||1))} = ${payout} ${currency}`;
+  lbl.textContent = (currency === 'ingots' && item.priceCurrency !== 'ingots') ? `×10 = ${payout} ingots` : `×${Math.round(payout/(item.price||1))} = ${payout} ${currency}`;
   fr.appendChild(img); fr.appendChild(lbl);
   fr.addEventListener('mouseenter', ()=>{ img.style.transform='translateY(-5px)'; });
   fr.addEventListener('mouseleave', ()=>{ img.style.transform=''; });
@@ -8616,10 +8651,11 @@ function _makeSellFrame(item, payout, currency, onSell) {
   return fr;
 }
 
-function _doSellItem(item, multiplier, buyerLabel) {
+function _doSellItem(item, multiplier, buyerLabel, opts) {
   const p = players[currentPIdx];
-  const payout = (item.price||0) * multiplier;
-  const currency = item.priceCurrency || 'silver';
+  let payout = (item.price||0) * multiplier;
+  let currency = item.priceCurrency || 'silver';
+  if (opts && opts.asIngots) { payout = _conchPayoutIngots(item); currency = 'ingots'; }
   const idx = (p.items||[]).indexOf(item);
   if (idx >= 0) p.items.splice(idx, 1);
   if (currency === 'ingots') p.ingots = (p.ingots||0) + payout;
@@ -8769,7 +8805,7 @@ function buyMoonstone() {
   }
   const prio = checkItemPriority('Meetiyagoda');
   if (!prio.canBuy && !prio.bidding) { log(`${p.name}: ${prio.msg}`); return; }
-  if ((p.items||[]).length >= 6) { setStatus('Your hold is full — make room before buying more.'); return; }
+  if ((p.items||[]).length >= 6) { _invFull(); return; }
   if (!payPrice(p, 3, 'ingots')) { log(`${p.name}: Need 3 ingots for the moonstone!`); return; }
 
   // Random variant from the pool — each stone is unique
@@ -9367,7 +9403,7 @@ function buyShell() {
 
   if (boughtThisTurn.has('shellcove_purchase')) { setStatus('One shell this turn — end your turn for another.'); return; }
 
-  if ((p.items||[]).length >= 6) { setStatus(`${p.name}: Inventory full — sell or cabinet an item before buying more.`); return; }
+  if ((p.items||[]).length >= 6) { _invFull(); return; }
 
   if (!payPrice(p, 3, 'coins')) { log(`${p.name}: Need 3 silver for the shell!`); return; }
 
@@ -9463,7 +9499,7 @@ function buySeaFan() {
   const cardIdx = (p.heldCards||[]).findIndex(hc => hc.img && hc.img.includes('seafan'));
   if (cardIdx < 0) { setStatus('You need the Sea Fan Diver op card.'); return; }
   if (seafanStock <= 0 || seafanIdx >= seafanDeck.length) { log(`${p.name}: No sea fans remain.`); return; }
-  if ((p.items||[]).length >= 6) { setStatus('Your hold is full — make room before buying more.'); return; }
+  if ((p.items||[]).length >= 6) { _invFull(); return; }
   if (!payPrice(p, 3, 'ingots')) { log(`${p.name}: Need 3 ingots.`); return; }
   const fan = seafanDeck[seafanIdx];
   p.heldCards.splice(cardIdx, 1);
@@ -9646,7 +9682,7 @@ function buyTreeAgateHalf(key) {
   if (!treeAgateHalves[key]) { setStatus('That half has already been taken.'); return; }
   const cardIdx = (p.heldCards||[]).findIndex(hc => hc.img && (hc.img.includes('op-treeagate') || hc.dest === 'Dahel Gorge'));
   if (cardIdx < 0) { setStatus('You need a tree agate op card to claim a half.'); return; }
-  if ((p.items||[]).length >= 6) { setStatus('Your hold is full — make room before buying more.'); return; }
+  if ((p.items||[]).length >= 6) { _invFull(); return; }
   if (!payPrice(p, 8, 'ingots')) { log(`${p.name}: Need 8 ingots for a tree agate half.`); return; }
   p.heldCards.splice(cardIdx, 1);
   treeAgateHalves[key] = false;
@@ -9744,7 +9780,7 @@ function openVioletCove() {
 function buyVioletSnail() {
   const p=cp();
   if(violetSnailStock<=0){log(`${p.name}: No violet snails remain.`);return;}
-  if((p.items||[]).length >= 6){setStatus(`${p.name}: Inventory full — sell or cabinet an item before buying more.`);return;}
+  if((p.items||[]).length >= 6){_invFull();return;}
   if(!payPrice(p, 2, 'coins')){log(`${p.name}: Need 2 silver (or split an ingot) for the snail!`);return;}
   p.items=p.items||[];
   p.items.push({id:'snail_'+Date.now(),img:'images/snail.png',label:'Violet Sea Snail',type:'goods',price:2});
@@ -9960,7 +9996,7 @@ function openNurembergPort() {
 function buyPolyhedra() {
   const p=cp();
   if(polyhedraStock<=0){log(`${p.name}: No more models available.`);return;}
-  if((p.items||[]).length >= 6){setStatus('Your hold is full — make room before buying more.');return;}
+  if((p.items||[]).length >= 6){_invFull();return;}
   if(!payPrice(p,5,'ingots')){log(`${p.name}: Need 5 ingots (or 50 silver) for the model!`);return;}
   p.items=p.items||[];
   p.items.push({id:'polyhedra1_'+Date.now(),img:'images/polyhedra1.png',label:'Geometric Model',type:'goods',price:5});
@@ -10957,6 +10993,35 @@ const INVITE_DEST_ART = {
   'Rio':      'images/invitedestrio.jpeg',
   'Madras':   'images/invitedestbom.jpeg',   // Nawab of Arcot's banquet (art file is named "bom")
 };
+// XOR gate: where you go next is ONE choice — a ship/route, the tavern, or a party. Buying is unaffected.
+function _unboardForInvite(p, hc) {
+  if (p.shipId === null || p.shipId === undefined) return;
+  const s = getShip(p.shipId); if (!s) return;
+  const node = ROUTES[s.routeId] && ROUTES[s.routeId].nodes[s.nodeIndex];
+  if (!node || node.name !== hc.dest) return;            // already under way — not today's choice
+  const fee = boardingCost(s.routeId, p);
+  if (fee > 0) p.silver = (p.silver||0) + fee;          // passage refunded
+  p.landLocation = node; p.shipId = null; p.disembarked = true;
+  const snap = window._portShipSnap, oldIds = (snap && snap.pIdx === currentPIdx) ? snap.ids : null;
+  const aboard = id => players.some(q => q.shipId === id);
+  for (let k = ships.length - 1; k >= 0; k--) {          // drop ships that only exist because of this boarding
+    const x = ships[k];
+    if (aboard(x.id)) continue;
+    if (oldIds && !oldIds.includes(x.id)) ships.splice(k, 1);
+  }
+  log(`${p.name} changes their mind — they will attend the party instead of sailing.`);
+  try { closePort(); renderShips(); buildSVG(); updateHUD(); } catch (e) {}
+}
+function _xorGuard() {
+  try {
+    if (window._mpActive && currentPIdx !== window._myPlayerIdx) return;
+    const p = cp();
+    if (p && p.inviteBooking && p.shipId !== null && p.shipId !== undefined) {
+      p.inviteBooking = null;                             // boarding something replaces the party
+      renderHeldCards(currentPIdx); _refreshInviteAttendIcon();
+    }
+  } catch (e) {}
+}
 function redeemInvite(hc, playerIdx) {
   // Booking in: the card stays in hand, highlighted, until the turn ends — so the player can
   // change their mind (click again to cancel), and keep trading in port today. The card is
@@ -10968,6 +11033,7 @@ function redeemInvite(hc, playerIdx) {
     log(`${p.name} cancels the booking for the invitation in ${hc.dest}.`);
     setStatus('');
   } else {
+    _unboardForInvite(p, hc);   // XOR: a party replaces any ship/tavern chosen today
     p.inviteBooking = hc.id;
     log(`${p.name} books in to attend the invitation in ${hc.dest} — the guests await tomorrow.`);
     setStatus(`Booked in for the invitation in ${hc.dest} — you attend when you end your turn.`);
@@ -11325,6 +11391,10 @@ function purchaseItem() {
   const i   = currentPIdx;
   const card = pendingBuyCard;
   if (!card) return;
+  if ((p.items||[]).length >= 6) {   // same hold limit as any other purchase — the offer stays up so they can still Pass
+    _invFull();
+    return;
+  }
   const usesIngots = card.buyCurrency === 'ingots';
   if (!payPrice(p, card.buyPrice, usesIngots ? 'ingots' : 'coins')) {
     log(`${p.name}: Not enough ${usesIngots ? 'ingots' : 'silver'}! (need ${card.buyPrice})`);
@@ -12346,6 +12416,7 @@ function endTurn() {
   p.skipActions  = false;                              // clear fire/skip-action flag
   p.noTrading    = null;                               // clear festival no-trading flag
   _commitInviteBooking(currentPIdx);   // a standing invitation booking is taken up as the turn ends
+  _stashOverflow(currentPIdx);          // more than six items: the rest wait on the shelves in London
   currentPIdx = (currentPIdx + 1) % players.length;   // ← switch always happens first
   cp().cardDrawn  = false;                             // reset NEW player — they MUST draw
   cp().skipActions = false;
@@ -15017,16 +15088,63 @@ function cabRefreshInventory(pIdx) {
   const empty = document.getElementById('cab-inv-empty');
   list.innerHTML = '';
   // Only show THIS player's items that aren't already in their cabinet
+  // Back in London, goods left on the shelves last time rejoin the list (below the carry line).
+  if (cabInLondon && p.stash && p.stash.length) { p.items = (p.items || []).concat(p.stash); p.stash = []; }
   const items    = (p.items || []).map(gi => cabItemMeta(gi, pIdx));
   const unplaced = items.filter(ci => !cabIsPlaced(ci.id));
-  if (!unplaced.length) { empty.style.display = 'block'; }
+  // Away from London the stashed goods are still shown (greyed, on the shelves)
+  const stashed  = (!cabInLondon ? (p.stash || []) : []).map(gi => cabItemMeta(gi, pIdx));
+  if (!unplaced.length && !stashed.length) { empty.style.display = 'block'; }
   else {
     empty.style.display = 'none';
-    unplaced.forEach(ci => list.appendChild(cabMakeInvEl(ci)));
+    const overflow = (p.items || []).length > CARRY_LIMIT || stashed.length > 0;
+    let lineDone = false;
+    const addLine = () => {};   // no captions — the gold-edged top six speak for themselves
+    if (overflow) addLine('Carried on your voyage');
+    unplaced.forEach(ci => {
+      const idx = (p.items || []).indexOf(ci._ref);
+      const stays = idx >= CARRY_LIMIT;
+      if (overflow && stays && !lineDone) { addLine('Stays in London'); lineDone = true; }
+      const el = cabMakeInvEl(ci);
+      if (overflow) {
+        el.classList.add(stays ? 'cab-stays' : 'cab-carried');
+        if (cabInLondon) {
+          const tg = document.createElement('span'); tg.className = 'cab-carry-tog';
+          tg.textContent = stays ? '‹ carry' : 'leave ›';
+          tg.title = stays ? 'Take this on your voyage' : 'Leave this in London';
+          tg.addEventListener('click', e => { e.stopPropagation(); cabToggleCarry(pIdx, ci._ref); });
+          el.appendChild(tg);
+        }
+      }
+      list.appendChild(el);
+    });
+    if (stashed.length) {
+      if (!lineDone) addLine('Stays in London');
+      stashed.forEach(ci => { const el = cabMakeInvEl(ci); el.classList.add('cab-stays'); list.appendChild(el); });
+    }
   }
   list.classList.toggle('cab-inv-locked', !cabInLondon);
 }
 
+const CARRY_LIMIT = 6;   // what a merchant can actually carry; anything beyond waits on the London shelves
+function cabToggleCarry(pIdx, ref) {
+  const p = players[pIdx]; if (!p || !p.items) return;
+  const i = p.items.indexOf(ref); if (i < 0) return;
+  p.items.splice(i, 1);
+  if (i < CARRY_LIMIT) p.items.push(ref);       // carried → send to the shelves (end of the list)
+  else p.items.splice(CARRY_LIMIT - 1, 0, ref); // shelved → carry it (bumps the last carried item below the line)
+  updateInventory(pIdx); cabRefreshInventory(pIdx);
+}
+// Leaving London: whatever is beyond the carry limit stays on the shelves rather than travelling
+function _stashOverflow(pIdx) {
+  const p = players[pIdx]; if (!p || !p.items || p.items.length <= CARRY_LIMIT) return;
+  let here = null; try { here = playerNode(p); } catch (e) {}
+  const leaving = p.shipId != null || (here && here.name !== 'London');
+  if (!leaving) return;
+  p.stash = (p.stash || []).concat(p.items.splice(CARRY_LIMIT));
+  log(`${p.name} leaves ${p.stash.length} item${p.stash.length > 1 ? 's' : ''} on the shelves in London — only ${CARRY_LIMIT} can be carried.`);
+  updateInventory(pIdx);
+}
 function cabMakeInvEl(ci) {
   const el = document.createElement('div');
   el.className = 'cab-inv-item';
@@ -17468,9 +17586,14 @@ async function _tutBodleianRevealAndPick() {
   // what genuinely triggers the reveal (it also consumes the invite card and adds
   // reputation, same as normal play). Nothing before this point ever performed that
   // click, which is why the cards never flipped face-up no matter how long we waited.
+  // (The cards now slide in face-up on arrival — never click one for the player here.)
   const slot = document.querySelector('#bodleian-select-area .bodleian-card-slot');
-  if (slot) { try { slot.onclick && slot.onclick(); } catch (e) {} }
-  await _aiWait(1200);                             // let all three flip face-up and sit readable
+  for (let k = 0; k < 40; k++) {                   // wait until all three have landed and can be clicked
+    const ss = [...document.querySelectorAll('#bodleian-select-area .bodleian-card-slot')];
+    if (ss.length && ss.every(x => x.onclick)) break;
+    await _aiWait(150);
+  }
+  await _aiWait(400);
 
   // Find the specific Ruby slot (not just "index 0") — this time the player clicks
   // it themselves; everything else stays blocked until they do.
@@ -17483,6 +17606,7 @@ async function _tutBodleianRevealAndPick() {
   // bug, but too fast for a tutorial moment. Override that hide for a few beats so
   // the pick actually stays visible, before the step's onLeave eventually closes it
   // for real once the player clicks Next.
+  await _aiWait(60);                               // let the game's own pick handler finish (it hides the area)
   const area0 = document.getElementById('bodleian-select-area');
   if (area0) area0.style.display = 'flex';
   if (rubySlot) rubySlot.style.filter = '';
