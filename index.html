@@ -8122,7 +8122,11 @@ function buyPortItem(item) {
   const p = cp();
   // Inventory cap — max 6 items
   // Exception: if this purchase consumes an existing item, net count is unchanged
-  const consumesOne = !!(item.consumes || item._consumeItem);
+  // An id-prefix required specimen (e.g. the peeled nautilus for the casket) is handed over in the trade,
+  // so it frees its own slot — the purchase replaces it rather than needing a spare one.
+  const _reqIsPrefix = !!(item.reqItem && !item.reqItem.startsWith('images/') &&
+    (p.items||[]).some(it => (it.id||'').toLowerCase().startsWith(item.reqItem.toLowerCase())));
+  const consumesOne = !!(item.consumes || item._consumeItem || _reqIsPrefix);
   const INV_MAX = 6;
   if ((p.items||[]).length >= INV_MAX && !consumesOne) {
     setStatus(`${p.name}: Inventory full — sell or cabinet an item before buying more.`);
