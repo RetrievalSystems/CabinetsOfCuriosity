@@ -963,6 +963,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }  /* keep any t
 }
 #card-overlay.open { display: flex; }
 
+/* Inventory full during an at-sea offer: card stays front and centre, the hold lights up above the dimmer */
+#card-overlay.inv-open { pointer-events:none; }
+#card-overlay.inv-open #card-display { pointer-events:auto; }
+.player-panel.inv-lifted { z-index:80; }
+
+
 #card-display {
   width: min(500px, 86vw);
   display: flex;
@@ -11393,6 +11399,7 @@ function purchaseItem() {
   if (!card) return;
   if ((p.items||[]).length >= 6) {   // same hold limit as any other purchase — the offer stays up so they can still Pass
     _invFull();
+    _openInvDuringCard();   // the hold is lit up so they can cast something overboard, then Buy again
     return;
   }
   const usesIngots = card.buyCurrency === 'ingots';
@@ -11404,14 +11411,29 @@ function purchaseItem() {
   const _base = (card.buyImg||'').replace(/^.*\//,'').replace(/\.\w+$/,''); players[i].items.push({ id: _base+'_card_'+Date.now(), name: card.buyName, label: card.buyName, img: card.buyImg, price: card.buyPrice||0, priceCurrency: usesIngots ? 'ingots' : 'coins', type:'goods' });
   updateInventory(i);
   log(`${p.name} buys ${card.buyName} for ${card.buyPrice} ${usesIngots ? 'ingots' : 'silver'}.`);
-  passItem();
+  passItem(true);
 }
 
-function passItem() {
-  // Remove one-off from whichever deck it came from
+function _openInvDuringCard() {
+  if (typeof aiPlayers !== 'undefined' && aiPlayers && aiPlayers[currentPIdx]) return;   // computer players just pass
+  const ov = document.getElementById('card-overlay'); if (ov) ov.classList.add('inv-open');
+  const pn = document.getElementById(`panel-p${currentPIdx + 1}`); if (pn) pn.classList.add('inv-lifted');
+}
+function _closeInvDuringCard() {
+  const ov = document.getElementById('card-overlay'); if (ov) ov.classList.remove('inv-open');
+  document.querySelectorAll('.player-panel.inv-lifted').forEach(x => x.classList.remove('inv-lifted'));
+  document.querySelectorAll('.ditch-armed').forEach(x => x.classList.remove('ditch-armed'));
+  try { _ditchArmed = null; } catch (e) {}
+}
+
+// bought = true: the one-off is gone for good. Turned down (or can't afford it): it is NOT
+// consumed — the deck simply cycles on, so it comes round again at the bottom of the pack.
+function passItem(bought) {
   if (pendingOneOff) {
-    if (pendingOneOff._isLand) removeLandOneOff(pendingOneOff);
-    else removeOneOff(pendingOneOff);
+    if (bought === true) {
+      if (pendingOneOff._isLand) removeLandOneOff(pendingOneOff);
+      else removeOneOff(pendingOneOff);
+    }
     pendingOneOff = null;
   }
   document.getElementById('card-buy-popup').classList.remove('visible');
@@ -11544,6 +11566,7 @@ function declinePox() {
 }
 
 function dismissCard() {
+  _closeInvDuringCard();
   document.getElementById('card-overlay').classList.remove('open');
   document.getElementById('card-buy-popup').classList.remove('visible');
   document.getElementById('card-pox-popup').classList.remove('visible');
